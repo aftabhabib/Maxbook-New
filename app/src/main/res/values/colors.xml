@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_red">#FFD91E2A</color>
+    <color name="deep_maroon">#FF5A0C14</color>
+    <color name="brand_orange">#FFF48116</color>
+    <color name="splash_bg">#FF1A0608</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

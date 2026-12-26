@@ -1,0 +1,8 @@
+{
+  "name": "MAXBOOK ERP",
+  "description": "Next-generation offline-first multi-company business accounting, Point of Sale (POS), inventory, and ledger ERP application.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

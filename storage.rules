@@ -1,0 +1,40 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Global deny-all fallback
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isValidTenantUid(uid) {
+      return uid.matches('^biz_[a-f0-9]{16}$') || uid.matches('^[a-zA-Z0-9_\\-]{6,128}$');
+    }
+
+    function isAllowedAttachmentType() {
+      return request.resource.contentType != null &&
+             request.resource.contentType.matches('^(image/(jpeg|png|webp)|application/pdf|text/(plain|csv|comma-separated-values)|application/csv)$');
+    }
+
+    function isSafeFileName(fileName) {
+      return fileName.size() >= 1 &&
+             fileName.size() <= 190 &&
+             !fileName.matches('.*\\.(exe|dll|msi|bat|cmd|sh|bash|ps1|vbs|js|jar|apk|aab|dex|so|zip|rar|7z|tar|gz)$');
+    }
+
+    // Scoped support attachment uploads:
+    // support_attachments/{tenantUid}/{ticketId}/{messageId}/{attachmentId_fileName}
+    match /support_attachments/{tenantUid}/{ticketId}/{messageId}/{fileName} {
+      allow read: if request.auth != null || tenantUid.matches('^biz_[a-f0-9]{16}$');
+      allow write: if (request.auth != null || tenantUid.matches('^biz_[a-f0-9]{16}$')) &&
+                      isValidTenantUid(tenantUid) &&
+                      ticketId.matches('^tkt_[a-zA-Z0-9_\\-]{6,64}$') &&
+                      messageId.matches('^msg_[a-zA-Z0-9_\\-]{6,64}$') &&
+                      isSafeFileName(fileName) &&
+                      request.resource != null &&
+                      request.resource.size > 0 &&
+                      request.resource.size <= 2 * 1024 * 1024 &&
+                      isAllowedAttachmentType();
+    }
+  }
+}
