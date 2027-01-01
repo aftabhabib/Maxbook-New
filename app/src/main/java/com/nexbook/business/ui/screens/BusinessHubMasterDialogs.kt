@@ -14,6 +14,103 @@ import com.nexbook.business.ui.components.NexbookConfirmDeleteDialog
 import com.nexbook.business.ui.components.NexbookFormDialog
 import com.nexbook.business.ui.components.ResponsiveTwoColumnRow
 
+@Stable
+private class PartyGroupFormState(existing: PartyGroup?) {
+    var name by mutableStateOf(existing?.name.orEmpty())
+    var description by mutableStateOf(existing?.description.orEmpty())
+    var discount by mutableStateOf(existing?.defaultDiscountPercent ?: "0.00")
+    var creditLimit by mutableStateOf(existing?.defaultCreditLimit ?: "0.00")
+    var active by mutableStateOf(existing?.active ?: true)
+    var err by mutableStateOf("")
+}
+
+@Stable
+private class ItemCategoryFormState(existing: ItemCategory?) {
+    var name by mutableStateOf(existing?.name.orEmpty())
+    var parentId by mutableStateOf(existing?.parentCategoryId.orEmpty())
+    var description by mutableStateOf(existing?.description.orEmpty())
+    var active by mutableStateOf(existing?.active ?: true)
+    var err by mutableStateOf("")
+}
+
+@Stable
+private class UnitOfMeasureFormState(existing: UnitOfMeasure?) {
+    var name by mutableStateOf(existing?.name.orEmpty())
+    var symbol by mutableStateOf(existing?.symbol.orEmpty())
+    var baseUnitId by mutableStateOf(existing?.baseUnitId.orEmpty())
+    var factor by mutableStateOf(existing?.conversionFactor ?: "1.000")
+    var active by mutableStateOf(existing?.active ?: true)
+    var err by mutableStateOf("")
+}
+
+@Stable
+private class BrandFormState(existing: Brand?) {
+    var name by mutableStateOf(existing?.name.orEmpty())
+    var manufacturer by mutableStateOf(existing?.manufacturer.orEmpty())
+    var description by mutableStateOf(existing?.description.orEmpty())
+    var active by mutableStateOf(existing?.active ?: true)
+    var err by mutableStateOf("")
+}
+
+@Stable
+private class TaxRateFormState(existing: TaxRate?) {
+    var name by mutableStateOf(existing?.name.orEmpty())
+    var code by mutableStateOf(existing?.code ?: "GST")
+    var ratePercent by mutableStateOf(existing?.ratePercent ?: "0.00")
+    var taxType by mutableStateOf(existing?.taxType ?: "GST / Sales Tax")
+    var inclusive by mutableStateOf(existing?.inclusive ?: false)
+    var active by mutableStateOf(existing?.active ?: true)
+    var err by mutableStateOf("")
+}
+
+@Stable
+private class PriceListFormState(existing: PriceList?, defaultCurrency: String) {
+    var name by mutableStateOf(existing?.name.orEmpty())
+    var code by mutableStateOf(existing?.code ?: "CUSTOM")
+    var currency by mutableStateOf(existing?.currencyCode ?: defaultCurrency)
+    var adjustmentType by mutableStateOf(existing?.adjustmentType ?: PriceListAdjustmentType.PERCENTAGE)
+    var percentageAdjustment by mutableStateOf(existing?.percentageAdjustment ?: "0.00")
+    var description by mutableStateOf(existing?.description.orEmpty())
+    var active by mutableStateOf(existing?.active ?: true)
+    var err by mutableStateOf("")
+}
+
+@Stable
+private class PaymentModeFormState(existing: PaymentMode?) {
+    var name by mutableStateOf(existing?.name.orEmpty())
+    var modeType by mutableStateOf(existing?.modeType ?: PosPaymentMethod.CASH)
+    var linkedAccountId by mutableStateOf(existing?.linkedAccountId.orEmpty())
+    var instructions by mutableStateOf(existing?.instructions.orEmpty())
+    var active by mutableStateOf(existing?.active ?: true)
+    var err by mutableStateOf("")
+}
+
+@Stable
+private class VoucherSeriesFormState(existing: VoucherSeries?) {
+    val initialType = existing?.voucherType ?: VoucherType.SALES_INVOICE
+    var voucherType by mutableStateOf(initialType)
+    var name by mutableStateOf(existing?.name ?: "${initialType.label} Series")
+    var prefix by mutableStateOf(existing?.prefix ?: "${initialType.prefix}-")
+    var nextNumber by mutableStateOf((existing?.nextNumber ?: 1).toString())
+    var paddingLength by mutableStateOf((existing?.paddingLength ?: 4).toString())
+    var suffix by mutableStateOf(existing?.suffix.orEmpty())
+    var resetPolicy by mutableStateOf(existing?.resetPolicy ?: VoucherResetPolicy.YEARLY)
+    var active by mutableStateOf(existing?.active ?: true)
+    var err by mutableStateOf("")
+}
+
+@Stable
+private class RegionalLocationFormState(existing: RegionalLocation?, defaultCurrency: String) {
+    var countryName by mutableStateOf(existing?.countryName.orEmpty())
+    var countryCode by mutableStateOf(existing?.countryCode ?: "PK")
+    var stateName by mutableStateOf(existing?.stateName.orEmpty())
+    var stateCode by mutableStateOf(existing?.stateCode.orEmpty())
+    var currencyCode by mutableStateOf(existing?.currencyCode ?: defaultCurrency)
+    var taxRegionCode by mutableStateOf(existing?.taxRegionCode.orEmpty())
+    var active by mutableStateOf(existing?.active ?: true)
+    var err by mutableStateOf("")
+}
+
 @Composable
 fun MasterDetailDialog(
     title: String,
@@ -68,40 +165,36 @@ fun PartyGroupEditorDialog(
     onDismiss: () -> Unit,
     onSave: (PartyGroup) -> Unit
 ) {
-    var name by remember(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
-    var description by remember(existing?.id) { mutableStateOf(existing?.description.orEmpty()) }
-    var discount by remember(existing?.id) { mutableStateOf(existing?.defaultDiscountPercent ?: "0.00") }
-    var creditLimit by remember(existing?.id) { mutableStateOf(existing?.defaultCreditLimit ?: "0.00") }
-    var active by remember(existing?.id) { mutableStateOf(existing?.active ?: true) }
-    var err by remember { mutableStateOf("") }
+    val keyId = existing?.id
+    val form = remember(keyId) { PartyGroupFormState(existing) }
 
     NexbookFormDialog(
         title = if (existing == null) "New Party Group" else "Edit Party Group",
         onDismiss = onDismiss,
-        errorMessage = err,
+        errorMessage = form.err,
         onSave = {
-            if (name.isBlank()) {
-                err = "Group name is required."
+            if (form.name.isBlank()) {
+                form.err = "Group name is required."
                 return@NexbookFormDialog
             }
-            val base = existing ?: PartyGroup("", uid, companyId, name.trim())
+            val base = existing ?: PartyGroup("", uid, companyId, form.name.trim())
             onSave(
                 base.copy(
-                    name = name.trim(),
-                    description = description.trim(),
-                    defaultDiscountPercent = Money.toCanonical(Money.parse(discount)),
-                    defaultCreditLimit = Money.toCanonical(Money.parse(creditLimit)),
-                    active = active
+                    name = form.name.trim(),
+                    description = form.description.trim(),
+                    defaultDiscountPercent = Money.toCanonical(Money.parse(form.discount)),
+                    defaultCreditLimit = Money.toCanonical(Money.parse(form.creditLimit)),
+                    active = form.active
                 )
             )
         }
     ) {
-        OutlinedTextField(value = name, onValueChange = { name = it; err = "" }, label = { Text("Group Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = form.name, onValueChange = { form.name = it; form.err = "" }, label = { Text("Group Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         ResponsiveTwoColumnRow(
             first = {
                 OutlinedTextField(
-                    value = discount,
-                    onValueChange = { discount = it },
+                    value = form.discount,
+                    onValueChange = { form.discount = it },
                     label = { Text("Default Disc %") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -110,8 +203,8 @@ fun PartyGroupEditorDialog(
             },
             second = {
                 OutlinedTextField(
-                    value = creditLimit,
-                    onValueChange = { creditLimit = it },
+                    value = form.creditLimit,
+                    onValueChange = { form.creditLimit = it },
                     label = { Text("Credit Limit") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -119,10 +212,10 @@ fun PartyGroupEditorDialog(
                 )
             }
         )
-        OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, maxLines = 2, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = form.description, onValueChange = { form.description = it }, label = { Text("Description") }, maxLines = 2, modifier = Modifier.fillMaxWidth())
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Text("Active", style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = active, onCheckedChange = { active = it })
+            Switch(checked = form.active, onCheckedChange = { form.active = it })
         }
     }
 }
@@ -136,51 +229,48 @@ fun ItemCategoryEditorDialog(
     onDismiss: () -> Unit,
     onSave: (ItemCategory) -> Unit
 ) {
-    var name by remember(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
-    var parentId by remember(existing?.id) { mutableStateOf(existing?.parentCategoryId.orEmpty()) }
-    var description by remember(existing?.id) { mutableStateOf(existing?.description.orEmpty()) }
-    var active by remember(existing?.id) { mutableStateOf(existing?.active ?: true) }
-    var err by remember { mutableStateOf("") }
+    val keyId = existing?.id
+    val form = remember(keyId) { ItemCategoryFormState(existing) }
 
-    val parents = remember(allCategories, existing?.id) {
-        allCategories.filter { it.id != existing?.id && it.parentCategoryId.isBlank() }
+    val parents = remember(allCategories, keyId) {
+        allCategories.filter { it.id != keyId && it.parentCategoryId.isBlank() }
     }
 
     NexbookFormDialog(
         title = if (existing == null) "New Item Category" else "Edit Category",
         onDismiss = onDismiss,
-        errorMessage = err,
+        errorMessage = form.err,
         onSave = {
-            if (name.isBlank()) {
-                err = "Category name is required."
+            if (form.name.isBlank()) {
+                form.err = "Category name is required."
                 return@NexbookFormDialog
             }
-            val parentName = parents.firstOrNull { it.id == parentId }?.name.orEmpty()
-            val base = existing ?: ItemCategory("", uid, companyId, name.trim())
+            val parentName = parents.firstOrNull { it.id == form.parentId }?.name.orEmpty()
+            val base = existing ?: ItemCategory("", uid, companyId, form.name.trim())
             onSave(
                 base.copy(
-                    name = name.trim(),
-                    parentCategoryId = parentId,
+                    name = form.name.trim(),
+                    parentCategoryId = form.parentId,
                     parentCategoryName = parentName,
-                    description = description.trim(),
-                    active = active
+                    description = form.description.trim(),
+                    active = form.active
                 )
             )
         }
     ) {
-        OutlinedTextField(value = name, onValueChange = { name = it; err = "" }, label = { Text("Category Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = form.name, onValueChange = { form.name = it; form.err = "" }, label = { Text("Category Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         if (parents.isNotEmpty()) {
             EntitySelectorField(
                 label = "Parent Category (Optional)",
-                selectedLabel = parents.firstOrNull { it.id == parentId }?.name ?: "Top-Level Category",
+                selectedLabel = parents.firstOrNull { it.id == form.parentId }?.name ?: "Top-Level Category",
                 options = listOf("" to "Top-Level Category") + parents.map { it.id to it.name },
-                onSelected = { parentId = it }
+                onSelected = { form.parentId = it }
             )
         }
-        OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, maxLines = 2, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = form.description, onValueChange = { form.description = it }, label = { Text("Description") }, maxLines = 2, modifier = Modifier.fillMaxWidth())
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Text("Active", style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = active, onCheckedChange = { active = it })
+            Switch(checked = form.active, onCheckedChange = { form.active = it })
         }
     }
 }
@@ -194,34 +284,30 @@ fun UnitOfMeasureEditorDialog(
     onDismiss: () -> Unit,
     onSave: (UnitOfMeasure) -> Unit
 ) {
-    var name by remember(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
-    var symbol by remember(existing?.id) { mutableStateOf(existing?.symbol.orEmpty()) }
-    var baseUnitId by remember(existing?.id) { mutableStateOf(existing?.baseUnitId.orEmpty()) }
-    var factor by remember(existing?.id) { mutableStateOf(existing?.conversionFactor ?: "1.000") }
-    var active by remember(existing?.id) { mutableStateOf(existing?.active ?: true) }
-    var err by remember { mutableStateOf("") }
+    val keyId = existing?.id
+    val form = remember(keyId) { UnitOfMeasureFormState(existing) }
 
-    val baseCandidates = remember(allUnits, existing?.id) {
-        allUnits.filter { it.id != existing?.id && it.baseUnitId.isBlank() }
+    val baseCandidates = remember(allUnits, keyId) {
+        allUnits.filter { it.id != keyId && it.baseUnitId.isBlank() }
     }
 
     NexbookFormDialog(
         title = if (existing == null) "New Unit of Measure" else "Edit Unit",
         onDismiss = onDismiss,
-        errorMessage = err,
+        errorMessage = form.err,
         onSave = {
-            if (name.isBlank() || symbol.isBlank()) {
-                err = "Unit name and symbol are required."
+            if (form.name.isBlank() || form.symbol.isBlank()) {
+                form.err = "Unit name and symbol are required."
                 return@NexbookFormDialog
             }
-            val base = existing ?: UnitOfMeasure("", uid, companyId, name.trim(), symbol.trim().uppercase())
+            val base = existing ?: UnitOfMeasure("", uid, companyId, form.name.trim(), form.symbol.trim().uppercase())
             onSave(
                 base.copy(
-                    name = name.trim(),
-                    symbol = symbol.trim().uppercase(),
-                    baseUnitId = baseUnitId,
-                    conversionFactor = if (baseUnitId.isBlank()) "1.000" else Money.toCanonicalQty(Money.parseQty(factor).coerceAtLeast(java.math.BigDecimal.ONE)),
-                    active = active
+                    name = form.name.trim(),
+                    symbol = form.symbol.trim().uppercase(),
+                    baseUnitId = form.baseUnitId,
+                    conversionFactor = if (form.baseUnitId.isBlank()) "1.000" else Money.toCanonicalQty(Money.parseQty(form.factor).coerceAtLeast(java.math.BigDecimal.ONE)),
+                    active = form.active
                 )
             )
         }
@@ -229,22 +315,22 @@ fun UnitOfMeasureEditorDialog(
         ResponsiveTwoColumnRow(
             leftWeight = 1.3f,
             rightWeight = 0.7f,
-            first = { OutlinedTextField(value = name, onValueChange = { name = it; err = "" }, label = { Text("Unit Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-            second = { OutlinedTextField(value = symbol, onValueChange = { symbol = it; err = "" }, label = { Text("Symbol *") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+            first = { OutlinedTextField(value = form.name, onValueChange = { form.name = it; form.err = "" }, label = { Text("Unit Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            second = { OutlinedTextField(value = form.symbol, onValueChange = { form.symbol = it; form.err = "" }, label = { Text("Symbol *") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
         )
         if (baseCandidates.isNotEmpty()) {
             EntitySelectorField(
                 label = "Base Unit (for Packaging / Conversion)",
-                selectedLabel = baseCandidates.firstOrNull { it.id == baseUnitId }?.let { "${it.name} (${it.symbol})" } ?: "Standalone Base Unit",
+                selectedLabel = baseCandidates.firstOrNull { it.id == form.baseUnitId }?.let { "${it.name} (${it.symbol})" } ?: "Standalone Base Unit",
                 options = listOf("" to "Standalone Base Unit") + baseCandidates.map { it.id to "${it.name} (${it.symbol})" },
-                onSelected = { baseUnitId = it }
+                onSelected = { form.baseUnitId = it }
             )
         }
-        if (baseUnitId.isNotBlank()) {
+        if (form.baseUnitId.isNotBlank()) {
             OutlinedTextField(
-                value = factor,
-                onValueChange = { factor = it },
-                label = { Text("Units per 1 ${symbol.ifBlank { "Unit" }}") },
+                value = form.factor,
+                onValueChange = { form.factor = it },
+                label = { Text("Units per 1 ${form.symbol.ifBlank { "Unit" }}") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -252,7 +338,7 @@ fun UnitOfMeasureEditorDialog(
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Text("Active", style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = active, onCheckedChange = { active = it })
+            Switch(checked = form.active, onCheckedChange = { form.active = it })
         }
     }
 }
@@ -265,31 +351,28 @@ fun BrandEditorDialog(
     onDismiss: () -> Unit,
     onSave: (Brand) -> Unit
 ) {
-    var name by remember(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
-    var manufacturer by remember(existing?.id) { mutableStateOf(existing?.manufacturer.orEmpty()) }
-    var description by remember(existing?.id) { mutableStateOf(existing?.description.orEmpty()) }
-    var active by remember(existing?.id) { mutableStateOf(existing?.active ?: true) }
-    var err by remember { mutableStateOf("") }
+    val keyId = existing?.id
+    val form = remember(keyId) { BrandFormState(existing) }
 
     NexbookFormDialog(
         title = if (existing == null) "New Brand" else "Edit Brand",
         onDismiss = onDismiss,
-        errorMessage = err,
+        errorMessage = form.err,
         onSave = {
-            if (name.isBlank()) {
-                err = "Brand name is required."
+            if (form.name.isBlank()) {
+                form.err = "Brand name is required."
                 return@NexbookFormDialog
             }
-            val base = existing ?: Brand("", uid, companyId, name.trim())
-            onSave(base.copy(name = name.trim(), manufacturer = manufacturer.trim(), description = description.trim(), active = active))
+            val base = existing ?: Brand("", uid, companyId, form.name.trim())
+            onSave(base.copy(name = form.name.trim(), manufacturer = form.manufacturer.trim(), description = form.description.trim(), active = form.active))
         }
     ) {
-        OutlinedTextField(value = name, onValueChange = { name = it; err = "" }, label = { Text("Brand Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = manufacturer, onValueChange = { manufacturer = it }, label = { Text("Manufacturer") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, maxLines = 2, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = form.name, onValueChange = { form.name = it; form.err = "" }, label = { Text("Brand Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = form.manufacturer, onValueChange = { form.manufacturer = it }, label = { Text("Manufacturer") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = form.description, onValueChange = { form.description = it }, label = { Text("Description") }, maxLines = 2, modifier = Modifier.fillMaxWidth())
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Text("Active", style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = active, onCheckedChange = { active = it })
+            Switch(checked = form.active, onCheckedChange = { form.active = it })
         }
     }
 }
@@ -302,43 +385,38 @@ fun TaxRateEditorDialog(
     onDismiss: () -> Unit,
     onSave: (TaxRate) -> Unit
 ) {
-    var name by remember(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
-    var code by remember(existing?.id) { mutableStateOf(existing?.code ?: "GST") }
-    var ratePercent by remember(existing?.id) { mutableStateOf(existing?.ratePercent ?: "0.00") }
-    var taxType by remember(existing?.id) { mutableStateOf(existing?.taxType ?: "GST / Sales Tax") }
-    var inclusive by remember(existing?.id) { mutableStateOf(existing?.inclusive ?: false) }
-    var active by remember(existing?.id) { mutableStateOf(existing?.active ?: true) }
-    var err by remember { mutableStateOf("") }
+    val keyId = existing?.id
+    val form = remember(keyId) { TaxRateFormState(existing) }
 
     NexbookFormDialog(
         title = if (existing == null) "New Tax Rate" else "Edit Tax Rate",
         onDismiss = onDismiss,
-        errorMessage = err,
+        errorMessage = form.err,
         onSave = {
-            if (name.isBlank()) {
-                err = "Tax rate name is required."
+            if (form.name.isBlank()) {
+                form.err = "Tax rate name is required."
                 return@NexbookFormDialog
             }
-            val base = existing ?: TaxRate("", uid, companyId, name.trim())
+            val base = existing ?: TaxRate("", uid, companyId, form.name.trim())
             onSave(
                 base.copy(
-                    name = name.trim(),
-                    code = code.trim().uppercase().ifBlank { "TAX" },
-                    ratePercent = Money.toCanonical(Money.parse(ratePercent)),
-                    taxType = taxType.trim().ifBlank { "GST / Sales Tax" },
-                    inclusive = inclusive,
-                    active = active
+                    name = form.name.trim(),
+                    code = form.code.trim().uppercase().ifBlank { "TAX" },
+                    ratePercent = Money.toCanonical(Money.parse(form.ratePercent)),
+                    taxType = form.taxType.trim().ifBlank { "GST / Sales Tax" },
+                    inclusive = form.inclusive,
+                    active = form.active
                 )
             )
         }
     ) {
-        OutlinedTextField(value = name, onValueChange = { name = it; err = "" }, label = { Text("Tax Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = form.name, onValueChange = { form.name = it; form.err = "" }, label = { Text("Tax Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         ResponsiveTwoColumnRow(
-            first = { OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text("Tax Code") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            first = { OutlinedTextField(value = form.code, onValueChange = { form.code = it }, label = { Text("Tax Code") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
             second = {
                 OutlinedTextField(
-                    value = ratePercent,
-                    onValueChange = { ratePercent = it },
+                    value = form.ratePercent,
+                    onValueChange = { form.ratePercent = it },
                     label = { Text("Rate %") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -346,14 +424,14 @@ fun TaxRateEditorDialog(
                 )
             }
         )
-        OutlinedTextField(value = taxType, onValueChange = { taxType = it }, label = { Text("Tax Regime / Type") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = form.taxType, onValueChange = { form.taxType = it }, label = { Text("Tax Regime / Type") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Text("Price-Inclusive Tax", style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = inclusive, onCheckedChange = { inclusive = it })
+            Switch(checked = form.inclusive, onCheckedChange = { form.inclusive = it })
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Text("Active", style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = active, onCheckedChange = { active = it })
+            Switch(checked = form.active, onCheckedChange = { form.active = it })
         }
     }
 }
@@ -368,61 +446,55 @@ fun PriceListEditorDialog(
     onDismiss: () -> Unit,
     onSave: (PriceList) -> Unit
 ) {
-    var name by remember(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
-    var code by remember(existing?.id) { mutableStateOf(existing?.code ?: "CUSTOM") }
-    var currency by remember(existing?.id) { mutableStateOf(existing?.currencyCode ?: defaultCurrency) }
-    var adjustmentType by remember(existing?.id) { mutableStateOf(existing?.adjustmentType ?: PriceListAdjustmentType.PERCENTAGE) }
-    var percentageAdjustment by remember(existing?.id) { mutableStateOf(existing?.percentageAdjustment ?: "0.00") }
-    var description by remember(existing?.id) { mutableStateOf(existing?.description.orEmpty()) }
-    var active by remember(existing?.id) { mutableStateOf(existing?.active ?: true) }
-    var err by remember { mutableStateOf("") }
+    val keyId = existing?.id
+    val form = remember(keyId) { PriceListFormState(existing, defaultCurrency) }
 
     NexbookFormDialog(
         title = if (existing == null) "New Price List" else "Edit Price List",
         onDismiss = onDismiss,
-        errorMessage = err,
+        errorMessage = form.err,
         onSave = {
-            if (name.isBlank() || code.isBlank()) {
-                err = "Price list name and code are required."
+            if (form.name.isBlank() || form.code.isBlank()) {
+                form.err = "Price list name and code are required."
                 return@NexbookFormDialog
             }
-            val pct = percentageAdjustment.trim().toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO
-            val base = existing ?: PriceList("", uid, companyId, name.trim(), code.trim().uppercase(), currency.trim().ifBlank { defaultCurrency })
+            val pct = form.percentageAdjustment.trim().toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO
+            val base = existing ?: PriceList("", uid, companyId, form.name.trim(), form.code.trim().uppercase(), form.currency.trim().ifBlank { defaultCurrency })
             onSave(
                 base.copy(
-                    name = name.trim(),
-                    code = code.trim().uppercase(),
-                    currencyCode = currency.trim().uppercase().ifBlank { defaultCurrency },
-                    adjustmentType = adjustmentType,
+                    name = form.name.trim(),
+                    code = form.code.trim().uppercase(),
+                    currencyCode = form.currency.trim().uppercase().ifBlank { defaultCurrency },
+                    adjustmentType = form.adjustmentType,
                     percentageAdjustment = Money.toCanonical(pct),
-                    description = description.trim(),
-                    active = active
+                    description = form.description.trim(),
+                    active = form.active
                 )
             )
         }
     ) {
-        OutlinedTextField(value = name, onValueChange = { name = it; err = "" }, label = { Text("Price List Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = form.name, onValueChange = { form.name = it; form.err = "" }, label = { Text("Price List Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         ResponsiveTwoColumnRow(
-            first = { OutlinedTextField(value = code, onValueChange = { code = it; err = "" }, label = { Text("Code *") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-            second = { OutlinedTextField(value = currency, onValueChange = { currency = it }, label = { Text("Currency") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+            first = { OutlinedTextField(value = form.code, onValueChange = { form.code = it; form.err = "" }, label = { Text("Code *") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            second = { OutlinedTextField(value = form.currency, onValueChange = { form.currency = it }, label = { Text("Currency") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             PriceListAdjustmentType.entries.forEach { adj ->
-                FilterChip(selected = adjustmentType == adj, onClick = { adjustmentType = adj }, label = { Text(adj.label) })
+                FilterChip(selected = form.adjustmentType == adj, onClick = { form.adjustmentType = adj }, label = { Text(adj.label) })
             }
         }
         OutlinedTextField(
-            value = percentageAdjustment,
-            onValueChange = { percentageAdjustment = it },
+            value = form.percentageAdjustment,
+            onValueChange = { form.percentageAdjustment = it },
             label = { Text("Adjustment % (e.g. -10.00 or +15.00)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, maxLines = 2, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = form.description, onValueChange = { form.description = it }, label = { Text("Description") }, maxLines = 2, modifier = Modifier.fillMaxWidth())
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Text("Active", style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = active, onCheckedChange = { active = it })
+            Switch(checked = form.active, onCheckedChange = { form.active = it })
         }
     }
 }
@@ -437,12 +509,8 @@ fun PaymentModeEditorDialog(
     onDismiss: () -> Unit,
     onSave: (PaymentMode) -> Unit
 ) {
-    var name by remember(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
-    var modeType by remember(existing?.id) { mutableStateOf(existing?.modeType ?: PosPaymentMethod.CASH) }
-    var linkedAccountId by remember(existing?.id) { mutableStateOf(existing?.linkedAccountId.orEmpty()) }
-    var instructions by remember(existing?.id) { mutableStateOf(existing?.instructions.orEmpty()) }
-    var active by remember(existing?.id) { mutableStateOf(existing?.active ?: true) }
-    var err by remember { mutableStateOf("") }
+    val keyId = existing?.id
+    val form = remember(keyId) { PaymentModeFormState(existing) }
 
     val settlementAccounts = remember(accounts) {
         accounts.filter { !it.archived && (it.subType == AccountSubType.CASH || it.subType == AccountSubType.BANK || it.type == AccountType.ASSET) }
@@ -452,42 +520,42 @@ fun PaymentModeEditorDialog(
     NexbookFormDialog(
         title = if (existing == null) "New Payment Mode" else "Edit Payment Mode",
         onDismiss = onDismiss,
-        errorMessage = err,
+        errorMessage = form.err,
         onSave = {
-            if (name.isBlank()) {
-                err = "Payment mode name is required."
+            if (form.name.isBlank()) {
+                form.err = "Payment mode name is required."
                 return@NexbookFormDialog
             }
-            val base = existing ?: PaymentMode("", uid, companyId, name.trim())
+            val base = existing ?: PaymentMode("", uid, companyId, form.name.trim())
             onSave(
                 base.copy(
-                    name = name.trim(),
-                    modeType = modeType,
-                    linkedAccountId = linkedAccountId,
-                    instructions = instructions.trim(),
-                    active = active
+                    name = form.name.trim(),
+                    modeType = form.modeType,
+                    linkedAccountId = form.linkedAccountId,
+                    instructions = form.instructions.trim(),
+                    active = form.active
                 )
             )
         }
     ) {
-        OutlinedTextField(value = name, onValueChange = { name = it; err = "" }, label = { Text("Mode Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = form.name, onValueChange = { form.name = it; form.err = "" }, label = { Text("Mode Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             PosPaymentMethod.entries.forEach { pm ->
-                FilterChip(selected = modeType == pm, onClick = { modeType = pm }, label = { Text(pm.label) })
+                FilterChip(selected = form.modeType == pm, onClick = { form.modeType = pm }, label = { Text(pm.label) })
             }
         }
         if (settlementAccounts.isNotEmpty()) {
             EntitySelectorField(
                 label = "Linked Settlement Account",
-                selectedLabel = settlementAccounts.firstOrNull { it.id == linkedAccountId }?.let { "${it.code} ${it.name}" } ?: "Auto-resolve",
+                selectedLabel = settlementAccounts.firstOrNull { it.id == form.linkedAccountId }?.let { "${it.code} ${it.name}" } ?: "Auto-resolve",
                 options = listOf("" to "Auto-resolve") + settlementAccounts.map { it.id to "${it.code} ${it.name}" },
-                onSelected = { linkedAccountId = it }
+                onSelected = { form.linkedAccountId = it }
             )
         }
-        OutlinedTextField(value = instructions, onValueChange = { instructions = it }, label = { Text("Instructions / Notes") }, maxLines = 2, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = form.instructions, onValueChange = { form.instructions = it }, label = { Text("Instructions / Notes") }, maxLines = 2, modifier = Modifier.fillMaxWidth())
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Text("Active", style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = active, onCheckedChange = { active = it })
+            Switch(checked = form.active, onCheckedChange = { form.active = it })
         }
     }
 }
@@ -501,75 +569,68 @@ fun VoucherSeriesEditorDialog(
     onDismiss: () -> Unit,
     onSave: (VoucherSeries) -> Unit
 ) {
-    var voucherType by remember(existing?.id) { mutableStateOf(existing?.voucherType ?: VoucherType.SALES_INVOICE) }
-    var name by remember(existing?.id) { mutableStateOf(existing?.name ?: "${voucherType.label} Series") }
-    var prefix by remember(existing?.id) { mutableStateOf(existing?.prefix ?: "${voucherType.prefix}-") }
-    var nextNumber by remember(existing?.id) { mutableStateOf((existing?.nextNumber ?: 1).toString()) }
-    var paddingLength by remember(existing?.id) { mutableStateOf((existing?.paddingLength ?: 4).toString()) }
-    var suffix by remember(existing?.id) { mutableStateOf(existing?.suffix.orEmpty()) }
-    var resetPolicy by remember(existing?.id) { mutableStateOf(existing?.resetPolicy ?: VoucherResetPolicy.YEARLY) }
-    var active by remember(existing?.id) { mutableStateOf(existing?.active ?: true) }
-    var err by remember { mutableStateOf("") }
+    val keyId = existing?.id
+    val form = remember(keyId) { VoucherSeriesFormState(existing) }
 
     val previewNext = run {
-        val n = (nextNumber.toIntOrNull() ?: 1).coerceAtLeast(1)
-        val p = (paddingLength.toIntOrNull() ?: 4).coerceIn(1, 10)
-        "${prefix}${n.toString().padStart(p, '0')}${suffix}"
+        val n = (form.nextNumber.toIntOrNull() ?: 1).coerceAtLeast(1)
+        val p = (form.paddingLength.toIntOrNull() ?: 4).coerceIn(1, 10)
+        "${form.prefix}${n.toString().padStart(p, '0')}${form.suffix}"
     }
 
     NexbookFormDialog(
         title = if (existing == null) "New Voucher Series" else "Edit Voucher Series",
         onDismiss = onDismiss,
-        errorMessage = err,
+        errorMessage = form.err,
         onSave = {
-            if (name.isBlank() || prefix.isBlank()) {
-                err = "Series name and prefix are required."
+            if (form.name.isBlank() || form.prefix.isBlank()) {
+                form.err = "Series name and prefix are required."
                 return@NexbookFormDialog
             }
-            val n = nextNumber.toIntOrNull() ?: 0
-            val p = paddingLength.toIntOrNull() ?: 0
+            val n = form.nextNumber.toIntOrNull() ?: 0
+            val p = form.paddingLength.toIntOrNull() ?: 0
             if (n < 1 || p !in 1..10) {
-                err = "Next number must be >= 1 and padding between 1 and 10."
+                form.err = "Next number must be >= 1 and padding between 1 and 10."
                 return@NexbookFormDialog
             }
-            val base = existing ?: VoucherSeries("", uid, companyId, voucherType, name.trim(), prefix.trim())
+            val base = existing ?: VoucherSeries("", uid, companyId, form.voucherType, form.name.trim(), form.prefix.trim())
             onSave(
                 base.copy(
-                    voucherType = voucherType,
-                    name = name.trim(),
-                    prefix = prefix.trim(),
+                    voucherType = form.voucherType,
+                    name = form.name.trim(),
+                    prefix = form.prefix.trim(),
                     nextNumber = n,
                     paddingLength = p,
-                    suffix = suffix.trim(),
-                    resetPolicy = resetPolicy,
-                    active = active
+                    suffix = form.suffix.trim(),
+                    resetPolicy = form.resetPolicy,
+                    active = form.active
                 )
             )
         }
     ) {
         EntitySelectorField(
             label = "Voucher Type",
-            selectedLabel = voucherType.label,
+            selectedLabel = form.voucherType.label,
             options = VoucherType.entries.map { it.name to it.label },
             onSelected = { vtName ->
                 val vt = enumValueOrDefault(vtName, VoucherType.SALES_INVOICE)
-                voucherType = vt
+                form.voucherType = vt
                 if (existing == null) {
-                    name = "${vt.label} Series"
-                    prefix = "${vt.prefix}-"
+                    form.name = "${vt.label} Series"
+                    form.prefix = "${vt.prefix}-"
                 }
             }
         )
-        OutlinedTextField(value = name, onValueChange = { name = it; err = "" }, label = { Text("Series Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = form.name, onValueChange = { form.name = it; form.err = "" }, label = { Text("Series Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         ResponsiveTwoColumnRow(
-            first = { OutlinedTextField(value = prefix, onValueChange = { prefix = it; err = "" }, label = { Text("Prefix *") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-            second = { OutlinedTextField(value = suffix, onValueChange = { suffix = it }, label = { Text("Suffix") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+            first = { OutlinedTextField(value = form.prefix, onValueChange = { form.prefix = it; form.err = "" }, label = { Text("Prefix *") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            second = { OutlinedTextField(value = form.suffix, onValueChange = { form.suffix = it }, label = { Text("Suffix") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
         )
         ResponsiveTwoColumnRow(
             first = {
                 OutlinedTextField(
-                    value = nextNumber,
-                    onValueChange = { nextNumber = it; err = "" },
+                    value = form.nextNumber,
+                    onValueChange = { form.nextNumber = it; form.err = "" },
                     label = { Text("Next #") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
@@ -578,8 +639,8 @@ fun VoucherSeriesEditorDialog(
             },
             second = {
                 OutlinedTextField(
-                    value = paddingLength,
-                    onValueChange = { paddingLength = it; err = "" },
+                    value = form.paddingLength,
+                    onValueChange = { form.paddingLength = it; form.err = "" },
                     label = { Text("Zero Pad") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
@@ -590,12 +651,12 @@ fun VoucherSeriesEditorDialog(
         Text("Preview Next #: $previewNext", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             VoucherResetPolicy.entries.forEach { rp ->
-                FilterChip(selected = resetPolicy == rp, onClick = { resetPolicy = rp }, label = { Text(rp.label) })
+                FilterChip(selected = form.resetPolicy == rp, onClick = { form.resetPolicy = rp }, label = { Text(rp.label) })
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Text("Active Default Series", style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = active, onCheckedChange = { active = it })
+            Switch(checked = form.active, onCheckedChange = { form.active = it })
         }
     }
 }
@@ -609,34 +670,28 @@ fun RegionalLocationEditorDialog(
     onDismiss: () -> Unit,
     onSave: (RegionalLocation) -> Unit
 ) {
-    var countryName by remember(existing?.id) { mutableStateOf(existing?.countryName.orEmpty()) }
-    var countryCode by remember(existing?.id) { mutableStateOf(existing?.countryCode ?: "PK") }
-    var stateName by remember(existing?.id) { mutableStateOf(existing?.stateName.orEmpty()) }
-    var stateCode by remember(existing?.id) { mutableStateOf(existing?.stateCode.orEmpty()) }
-    var currencyCode by remember(existing?.id) { mutableStateOf(existing?.currencyCode ?: defaultCurrency) }
-    var taxRegionCode by remember(existing?.id) { mutableStateOf(existing?.taxRegionCode.orEmpty()) }
-    var active by remember(existing?.id) { mutableStateOf(existing?.active ?: true) }
-    var err by remember { mutableStateOf("") }
+    val keyId = existing?.id
+    val form = remember(keyId) { RegionalLocationFormState(existing, defaultCurrency) }
 
     NexbookFormDialog(
         title = if (existing == null) "New State / Country" else "Edit Region",
         onDismiss = onDismiss,
-        errorMessage = err,
+        errorMessage = form.err,
         onSave = {
-            if (countryName.isBlank()) {
-                err = "Country name is required."
+            if (form.countryName.isBlank()) {
+                form.err = "Country name is required."
                 return@NexbookFormDialog
             }
-            val base = existing ?: RegionalLocation("", uid, companyId, countryName.trim(), countryCode.trim().uppercase())
+            val base = existing ?: RegionalLocation("", uid, companyId, form.countryName.trim(), form.countryCode.trim().uppercase())
             onSave(
                 base.copy(
-                    countryName = countryName.trim(),
-                    countryCode = countryCode.trim().uppercase().ifBlank { countryName.trim().take(2).uppercase() },
-                    stateName = stateName.trim(),
-                    stateCode = stateCode.trim().uppercase(),
-                    currencyCode = currencyCode.trim().uppercase().ifBlank { defaultCurrency },
-                    taxRegionCode = taxRegionCode.trim().uppercase(),
-                    active = active
+                    countryName = form.countryName.trim(),
+                    countryCode = form.countryCode.trim().uppercase().ifBlank { form.countryName.trim().take(2).uppercase() },
+                    stateName = form.stateName.trim(),
+                    stateCode = form.stateCode.trim().uppercase(),
+                    currencyCode = form.currencyCode.trim().uppercase().ifBlank { defaultCurrency },
+                    taxRegionCode = form.taxRegionCode.trim().uppercase(),
+                    active = form.active
                 )
             )
         }
@@ -644,23 +699,22 @@ fun RegionalLocationEditorDialog(
         ResponsiveTwoColumnRow(
             leftWeight = 1.4f,
             rightWeight = 0.6f,
-            first = { OutlinedTextField(value = countryName, onValueChange = { countryName = it; err = "" }, label = { Text("Country *") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-            second = { OutlinedTextField(value = countryCode, onValueChange = { countryCode = it }, label = { Text("ISO") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+            first = { OutlinedTextField(value = form.countryName, onValueChange = { form.countryName = it; form.err = "" }, label = { Text("Country *") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            second = { OutlinedTextField(value = form.countryCode, onValueChange = { form.countryCode = it }, label = { Text("ISO") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
         )
         ResponsiveTwoColumnRow(
             leftWeight = 1.4f,
             rightWeight = 0.6f,
-            first = { OutlinedTextField(value = stateName, onValueChange = { stateName = it }, label = { Text("State / Province") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-            second = { OutlinedTextField(value = stateCode, onValueChange = { stateCode = it }, label = { Text("Code") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+            first = { OutlinedTextField(value = form.stateName, onValueChange = { form.stateName = it }, label = { Text("State / Province") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            second = { OutlinedTextField(value = form.stateCode, onValueChange = { form.stateCode = it }, label = { Text("Code") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
         )
         ResponsiveTwoColumnRow(
-            first = { OutlinedTextField(value = currencyCode, onValueChange = { currencyCode = it }, label = { Text("Currency") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-            second = { OutlinedTextField(value = taxRegionCode, onValueChange = { taxRegionCode = it }, label = { Text("Tax Authority") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
+            first = { OutlinedTextField(value = form.currencyCode, onValueChange = { form.currencyCode = it }, label = { Text("Currency") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            second = { OutlinedTextField(value = form.taxRegionCode, onValueChange = { form.taxRegionCode = it }, label = { Text("Tax Authority") }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Text("Active", style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = active, onCheckedChange = { active = it })
+            Switch(checked = form.active, onCheckedChange = { form.active = it })
         }
     }
 }
-

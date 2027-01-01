@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="admin_brand_red">#FFD91E2A</color>
+    <color name="admin_deep_maroon">#FF5A0C14</color>
+    <color name="admin_splash_bg">#FF160305</color>
+    <color name="admin_white">#FFFFFFFF</color>
+</resources>

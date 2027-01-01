@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <!-- Update to match your Firebase Firestore database ID (use "(default)" or your named DB ID). -->
+    <string name="firestore_database_id" translatable="false">(default)</string>
+    <!-- Placeholder so the clone compiles before you add your own google-services.json.
+         IMPORTANT: Remove this default_web_client_id line once you place your real google-services.json in admin/. -->
+    <string name="default_web_client_id" translatable="false"></string>
+</resources>

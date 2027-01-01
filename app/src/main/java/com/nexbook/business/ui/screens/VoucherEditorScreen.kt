@@ -13,7 +13,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,6 +77,125 @@ private data class EditableLine(
     val expiryIso: String = ""
 )
 
+@Stable
+private class VoucherEditorFormState(
+    existingVoucher: Voucher?,
+    existingLines: List<VoucherLine>,
+    initialType: VoucherType,
+    today: String,
+    accounts: List<Account>,
+    warehouses: List<Warehouse>,
+    priceLists: List<PriceList>
+) {
+    var voucherType by mutableStateOf(existingVoucher?.voucherType ?: initialType)
+    var voucherNumber by mutableStateOf(existingVoucher?.voucherNumber.orEmpty())
+    var dateIso by mutableStateOf(existingVoucher?.dateIso ?: today)
+    var dueDateIso by mutableStateOf(existingVoucher?.dueDateIso.orEmpty())
+    var partyId by mutableStateOf(existingVoucher?.partyId.orEmpty())
+    var accountId by mutableStateOf(
+        existingVoucher?.accountId?.takeIf { it.isNotBlank() }
+            ?: accounts.firstOrNull { it.subType == AccountSubType.CASH }?.id.orEmpty()
+    )
+    var targetAccountId by mutableStateOf(
+        existingVoucher?.targetAccountId?.takeIf { it.isNotBlank() }
+            ?: accounts.firstOrNull { it.subType == AccountSubType.BANK }?.id.orEmpty()
+    )
+    var warehouseId by mutableStateOf(
+        existingVoucher?.warehouseId?.takeIf { it.isNotBlank() }
+            ?: warehouses.firstOrNull { it.defaultWarehouse }?.id
+            ?: warehouses.firstOrNull()?.id.orEmpty()
+    )
+    var targetWarehouseId by mutableStateOf(existingVoucher?.targetWarehouseId.orEmpty())
+    var priceListId by mutableStateOf(
+        existingVoucher?.priceListId?.takeIf { it.isNotBlank() }
+            ?: priceLists.firstOrNull { it.active }?.id.orEmpty()
+    )
+    var paymentModeId by mutableStateOf(existingVoucher?.paymentModeId.orEmpty())
+    var simpleAmount by mutableStateOf(existingVoucher?.totalAmount ?: "0.00")
+    var referenceNo by mutableStateOf(existingVoucher?.referenceNo.orEmpty())
+    var notes by mutableStateOf(existingVoucher?.notes.orEmpty())
+    var lines by mutableStateOf(
+        if (existingLines.isNotEmpty()) {
+            existingLines.map {
+                EditableLine(
+                    id = it.id,
+                    itemId = it.itemId,
+                    accountId = it.accountId,
+                    description = it.description,
+                    quantity = it.quantity,
+                    unitPrice = it.unitPrice,
+                    discountAmount = it.discountAmount,
+                    taxRatePercent = it.taxRatePercent,
+                    debitAmount = it.debitAmount,
+                    creditAmount = it.creditAmount,
+                    batchCode = it.batchCode,
+                    expiryIso = it.expiryIso
+                )
+            }
+        } else emptyList()
+    )
+    var pickDate by mutableStateOf(false)
+    var pickDueDate by mutableStateOf(false)
+    var showLineDialog by mutableStateOf(false)
+    var editingLineIndex by mutableStateOf<Int?>(null)
+    var validationError by mutableStateOf("")
+}
+
+@Stable
+private class VoucherLineFormState(
+    private val voucherType: VoucherType,
+    private val existingLine: EditableLine?,
+    items: List<Item>,
+    accounts: List<Account>,
+    priceList: PriceList?
+) {
+    val initialItemId = existingLine?.itemId ?: items.firstOrNull()?.id.orEmpty()
+    val initialItem = items.firstOrNull { it.id == initialItemId }
+
+    var selectedItemId by mutableStateOf(initialItemId)
+    var selectedAccountId by mutableStateOf(
+        existingLine?.accountId?.takeIf { it.isNotBlank() } ?: accounts.firstOrNull()?.id.orEmpty()
+    )
+    var description by mutableStateOf(existingLine?.description.orEmpty())
+    var qty by mutableStateOf(existingLine?.quantity ?: "1")
+    var selectedUnitSymbol by mutableStateOf(initialItem?.unit ?: "PCS")
+    var price by mutableStateOf(resolveInitialPrice(initialItemId, initialItem, priceList))
+    var discount by mutableStateOf(existingLine?.discountAmount ?: "0.00")
+    var taxRate by mutableStateOf(resolveInitialTaxRate(initialItemId, initialItem))
+    var taxInclusive by mutableStateOf(false)
+    var debit by mutableStateOf(existingLine?.debitAmount ?: "0.00")
+    var credit by mutableStateOf(existingLine?.creditAmount ?: "0.00")
+    var batchCode by mutableStateOf(existingLine?.batchCode.orEmpty())
+    var expiryIso by mutableStateOf(existingLine?.expiryIso.orEmpty())
+
+    private fun resolveInitialPrice(itemId: String, item: Item?, priceList: PriceList?): String {
+        if (existingLine != null && existingLine.itemId == itemId) return existingLine.unitPrice
+        return when {
+            item == null -> "0.00"
+            voucherType.category == VoucherCategory.PURCHASES || voucherType == VoucherType.STOCK_ADJUSTMENT -> item.costPrice
+            else -> resolveItemPriceForList(item, priceList)
+        }
+    }
+
+    private fun resolveInitialTaxRate(itemId: String, item: Item?): String {
+        if (existingLine != null && existingLine.itemId == itemId) return existingLine.taxRatePercent
+        return item?.taxRatePercent ?: "0.00"
+    }
+
+    fun selectItem(itemId: String, items: List<Item>, priceList: PriceList?) {
+        selectedItemId = itemId
+        val item = items.firstOrNull { it.id == itemId }
+        selectedUnitSymbol = item?.unit ?: "PCS"
+        price = resolveInitialPrice(itemId, item, priceList)
+        taxRate = resolveInitialTaxRate(itemId, item)
+    }
+
+    fun updateForPriceList(items: List<Item>, priceList: PriceList?) {
+        val item = items.firstOrNull { it.id == selectedItemId }
+        price = resolveInitialPrice(selectedItemId, item, priceList)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VoucherEditorScreen(
@@ -100,102 +218,45 @@ fun VoucherEditorScreen(
 
     val isReadOnlyPosted = existingVoucher?.status == VoucherStatus.POSTED || existingVoucher?.status == VoucherStatus.REVERSED
     val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-
-    var voucherType by remember(existingVoucher?.id) { mutableStateOf(existingVoucher?.voucherType ?: initialType) }
-    var voucherNumber by remember(existingVoucher?.id) { mutableStateOf(existingVoucher?.voucherNumber.orEmpty()) }
-    var dateIso by remember(existingVoucher?.id) { mutableStateOf(existingVoucher?.dateIso ?: today) }
-    var dueDateIso by remember(existingVoucher?.id) { mutableStateOf(existingVoucher?.dueDateIso.orEmpty()) }
-    var partyId by remember(existingVoucher?.id) { mutableStateOf(existingVoucher?.partyId.orEmpty()) }
-    var accountId by remember(existingVoucher?.id) {
-        mutableStateOf(
-            existingVoucher?.accountId?.takeIf { it.isNotBlank() }
-                ?: state.accounts.firstOrNull { it.subType == AccountSubType.CASH }?.id.orEmpty()
-        )
-    }
-    var targetAccountId by remember(existingVoucher?.id) {
-        mutableStateOf(
-            existingVoucher?.targetAccountId?.takeIf { it.isNotBlank() }
-                ?: state.accounts.firstOrNull { it.subType == AccountSubType.BANK }?.id.orEmpty()
-        )
-    }
-    var warehouseId by remember(existingVoucher?.id) {
-        mutableStateOf(
-            existingVoucher?.warehouseId?.takeIf { it.isNotBlank() }
-                ?: state.warehouses.firstOrNull { it.defaultWarehouse }?.id
-                ?: state.warehouses.firstOrNull()?.id.orEmpty()
-        )
-    }
-    var targetWarehouseId by remember(existingVoucher?.id) {
-        mutableStateOf(existingVoucher?.targetWarehouseId.orEmpty())
-    }
-    var priceListId by remember(existingVoucher?.id) {
-        mutableStateOf(
-            existingVoucher?.priceListId?.takeIf { it.isNotBlank() }
-                ?: state.priceLists.firstOrNull { it.active }?.id.orEmpty()
-        )
-    }
-    var paymentModeId by remember(existingVoucher?.id) {
-        mutableStateOf(existingVoucher?.paymentModeId.orEmpty())
-    }
-    var simpleAmount by remember(existingVoucher?.id) { mutableStateOf(existingVoucher?.totalAmount ?: "0.00") }
-    var referenceNo by remember(existingVoucher?.id) { mutableStateOf(existingVoucher?.referenceNo.orEmpty()) }
-    var notes by remember(existingVoucher?.id) { mutableStateOf(existingVoucher?.notes.orEmpty()) }
-
-    var lines by remember(existingVoucher?.id) {
-        mutableStateOf(
-            if (existingLines.isNotEmpty()) {
-                existingLines.map {
-                    EditableLine(
-                        id = it.id,
-                        itemId = it.itemId,
-                        accountId = it.accountId,
-                        description = it.description,
-                        quantity = it.quantity,
-                        unitPrice = it.unitPrice,
-                        discountAmount = it.discountAmount,
-                        taxRatePercent = it.taxRatePercent,
-                        debitAmount = it.debitAmount,
-                        creditAmount = it.creditAmount,
-                        batchCode = it.batchCode,
-                        expiryIso = it.expiryIso
-                    )
-                }
-            } else emptyList()
+    val voucherKey = existingVoucher?.id
+    val form = remember(voucherKey) {
+        VoucherEditorFormState(
+            existingVoucher = existingVoucher,
+            existingLines = existingLines,
+            initialType = initialType,
+            today = today,
+            accounts = state.accounts,
+            warehouses = state.warehouses,
+            priceLists = state.priceLists
         )
     }
 
-    var pickDate by remember { mutableStateOf(false) }
-    var pickDueDate by remember { mutableStateOf(false) }
-    var showLineDialog by remember { mutableStateOf(false) }
-    var editingLineIndex by remember { mutableStateOf<Int?>(null) }
-    var validationError by remember { mutableStateOf("") }
-
-    val isAmountOnly = voucherType in setOf(
+    val isAmountOnly = form.voucherType in setOf(
         VoucherType.RECEIPT, VoucherType.PAYMENT, VoucherType.CASH_TRANSFER, VoucherType.BANK_TRANSFER
     )
-    val isJournal = voucherType == VoucherType.JOURNAL
-    val isStockTransfer = voucherType == VoucherType.STOCK_TRANSFER
-    val needsParty = voucherType in setOf(
+    val isJournal = form.voucherType == VoucherType.JOURNAL
+    val isStockTransfer = form.voucherType == VoucherType.STOCK_TRANSFER
+    val needsParty = form.voucherType in setOf(
         VoucherType.SALES_INVOICE, VoucherType.SALES_RETURN, VoucherType.QUOTATION,
         VoucherType.PURCHASE_INVOICE, VoucherType.PURCHASE_RETURN, VoucherType.RECEIPT, VoucherType.PAYMENT
     )
 
-    val computedSubtotal = remember(lines, simpleAmount, isAmountOnly, isJournal) {
+    val computedSubtotal = remember(form.lines, form.simpleAmount, isAmountOnly, isJournal) {
         when {
-            isAmountOnly -> Money.parse(simpleAmount)
-            isJournal -> lines.fold(BigDecimal.ZERO) { s, l -> s.add(Money.parse(l.debitAmount)) }
-            else -> lines.fold(BigDecimal.ZERO) { s, l ->
+            isAmountOnly -> Money.parse(form.simpleAmount)
+            isJournal -> form.lines.fold(BigDecimal.ZERO) { s, l -> s.add(Money.parse(l.debitAmount)) }
+            else -> form.lines.fold(BigDecimal.ZERO) { s, l ->
                 s.add(Money.scale(Money.parseQty(l.quantity).multiply(Money.parse(l.unitPrice))))
             }
         }
     }
-    val computedDiscount = remember(lines, isAmountOnly, isJournal) {
+    val computedDiscount = remember(form.lines, isAmountOnly, isJournal) {
         if (isAmountOnly || isJournal) BigDecimal.ZERO
-        else lines.fold(BigDecimal.ZERO) { s, l -> s.add(Money.parse(l.discountAmount)) }
+        else form.lines.fold(BigDecimal.ZERO) { s, l -> s.add(Money.parse(l.discountAmount)) }
     }
-    val computedTax = remember(lines, isAmountOnly, isJournal) {
+    val computedTax = remember(form.lines, isAmountOnly, isJournal) {
         if (isAmountOnly || isJournal) BigDecimal.ZERO
-        else lines.fold(BigDecimal.ZERO) { s, l ->
+        else form.lines.fold(BigDecimal.ZERO) { s, l ->
             val base = Money.scale(Money.parseQty(l.quantity).multiply(Money.parse(l.unitPrice)).subtract(Money.parse(l.discountAmount)).max(BigDecimal.ZERO))
             s.add(Money.scale(base.multiply(Money.parse(l.taxRatePercent)).divide(BigDecimal(100), 6, RoundingMode.HALF_UP)))
         }
@@ -205,39 +266,39 @@ fun VoucherEditorScreen(
         else Money.scale(computedSubtotal.subtract(computedDiscount).add(computedTax).max(BigDecimal.ZERO))
     }
 
-    if (pickDate) {
-        NexbookDatePickerDialog(initialIso = dateIso, onDismiss = { pickDate = false }) {
-            dateIso = it
-            pickDate = false
+    if (form.pickDate) {
+        NexbookDatePickerDialog(initialIso = form.dateIso, onDismiss = { form.pickDate = false }) {
+            form.dateIso = it
+            form.pickDate = false
         }
     }
-    if (pickDueDate) {
-        NexbookDatePickerDialog(initialIso = dueDateIso.ifBlank { dateIso }, onDismiss = { pickDueDate = false }) {
-            dueDateIso = it
-            pickDueDate = false
+    if (form.pickDueDate) {
+        NexbookDatePickerDialog(initialIso = form.dueDateIso.ifBlank { form.dateIso }, onDismiss = { form.pickDueDate = false }) {
+            form.dueDateIso = it
+            form.pickDueDate = false
         }
     }
 
-    val activeSeries = remember(state.voucherSeries, voucherType) {
-        state.voucherSeries.firstOrNull { it.active && it.voucherType == voucherType }
+    val activeSeries = remember(state.voucherSeries, form.voucherType) {
+        state.voucherSeries.firstOrNull { it.active && it.voucherType == form.voucherType }
     }
-    val seriesPreview = remember(activeSeries, voucherType) {
+    val seriesPreview = remember(activeSeries, form.voucherType) {
         if (activeSeries != null) {
             val padded = activeSeries.nextNumber.toString().padStart(activeSeries.paddingLength, '0')
             "${activeSeries.prefix}$padded${activeSeries.suffix}"
         } else {
-            "${voucherType.prefix}-0001"
+            "${form.voucherType.prefix}-0001"
         }
     }
-    val activePriceList = remember(state.priceLists, priceListId) {
-        state.priceLists.firstOrNull { it.id == priceListId }
+    val activePriceList = remember(state.priceLists, form.priceListId) {
+        state.priceLists.firstOrNull { it.id == form.priceListId }
     }
 
-    if (showLineDialog) {
-        val targetIndex = editingLineIndex
-        val existingLine = targetIndex?.let { lines.getOrNull(it) }
+    if (form.showLineDialog) {
+        val targetIndex = form.editingLineIndex
+        val existingLine = targetIndex?.let { form.lines.getOrNull(it) }
         VoucherLineEditorDialog(
-            voucherType = voucherType,
+            voucherType = form.voucherType,
             items = state.items.filter { !it.archived },
             accounts = state.accounts.filter { !it.archived },
             units = state.units.filter { it.active },
@@ -245,53 +306,53 @@ fun VoucherEditorScreen(
             priceList = activePriceList,
             existingLine = existingLine,
             onDismiss = {
-                showLineDialog = false
-                editingLineIndex = null
+                form.showLineDialog = false
+                form.editingLineIndex = null
             },
             onSave = { savedLine ->
-                lines = if (targetIndex != null && targetIndex in lines.indices) {
-                    lines.mapIndexed { idx, line -> if (idx == targetIndex) savedLine else line }
+                form.lines = if (targetIndex != null && targetIndex in form.lines.indices) {
+                    form.lines.mapIndexed { idx, line -> if (idx == targetIndex) savedLine else line }
                 } else {
-                    lines + savedLine
+                    form.lines + savedLine
                 }
-                showLineDialog = false
-                editingLineIndex = null
+                form.showLineDialog = false
+                form.editingLineIndex = null
             },
             onDelete = if (targetIndex != null) {
                 {
-                    lines = lines.filterIndexed { idx, _ -> idx != targetIndex }
-                    showLineDialog = false
-                    editingLineIndex = null
+                    form.lines = form.lines.filterIndexed { idx, _ -> idx != targetIndex }
+                    form.showLineDialog = false
+                    form.editingLineIndex = null
                 }
             } else null
         )
     }
 
     fun submit(targetStatus: VoucherStatus) {
-        validationError = ""
+        form.validationError = ""
         if (isReadOnlyPosted) {
-            validationError = "Posted or reversed vouchers cannot be edited in place. Use Reverse on the voucher detail screen."
+            form.validationError = "Posted or reversed vouchers cannot be edited in place. Use Reverse on the voucher detail screen."
             return
         }
         if (isAmountOnly && computedTotal <= BigDecimal.ZERO) {
-            validationError = "Amount must be greater than zero."
+            form.validationError = "Amount must be greater than zero."
             return
         }
         if (isStockTransfer) {
-            if (warehouseId.isBlank() || targetWarehouseId.isBlank() || warehouseId == targetWarehouseId) {
-                validationError = "Select two different source and destination warehouses."
+            if (form.warehouseId.isBlank() || form.targetWarehouseId.isBlank() || form.warehouseId == form.targetWarehouseId) {
+                form.validationError = "Select two different source and destination warehouses."
                 return
             }
         }
         if (isJournal) {
-            val dr = lines.fold(BigDecimal.ZERO) { s, l -> s.add(Money.parse(l.debitAmount)) }
-            val cr = lines.fold(BigDecimal.ZERO) { s, l -> s.add(Money.parse(l.creditAmount)) }
+            val dr = form.lines.fold(BigDecimal.ZERO) { s, l -> s.add(Money.parse(l.debitAmount)) }
+            val cr = form.lines.fold(BigDecimal.ZERO) { s, l -> s.add(Money.parse(l.creditAmount)) }
             if (dr <= BigDecimal.ZERO || Money.scale(dr).compareTo(Money.scale(cr)) != 0) {
-                validationError = "Journal Debits (${Money.formatPlain(dr)}) must equal Credits (${Money.formatPlain(cr)}) and exceed 0."
+                form.validationError = "Journal Debits (${Money.formatPlain(dr)}) must equal Credits (${Money.formatPlain(cr)}) and exceed 0."
                 return
             }
-        } else if (!isAmountOnly && lines.isEmpty()) {
-            validationError = "Add at least one line item."
+        } else if (!isAmountOnly && form.lines.isEmpty()) {
+            form.validationError = "Add at least one line item."
             return
         }
 
@@ -299,26 +360,26 @@ fun VoucherEditorScreen(
             id = existingVoucher?.id.orEmpty(),
             userId = state.uid,
             companyId = company.id,
-            voucherNumber = voucherNumber.trim(),
-            voucherType = voucherType,
+            voucherNumber = form.voucherNumber.trim(),
+            voucherType = form.voucherType,
             status = targetStatus,
-            dateIso = dateIso,
-            dueDateIso = dueDateIso,
-            partyId = partyId,
-            accountId = accountId,
-            targetAccountId = targetAccountId,
-            warehouseId = warehouseId,
-            targetWarehouseId = targetWarehouseId,
+            dateIso = form.dateIso,
+            dueDateIso = form.dueDateIso,
+            partyId = form.partyId,
+            accountId = form.accountId,
+            targetAccountId = form.targetAccountId,
+            warehouseId = form.warehouseId,
+            targetWarehouseId = form.targetWarehouseId,
             subtotalAmount = Money.toCanonical(computedSubtotal),
             discountAmount = Money.toCanonical(computedDiscount),
             taxAmount = Money.toCanonical(computedTax),
             totalAmount = Money.toCanonical(computedTotal),
-            notes = notes.trim(),
-            referenceNo = referenceNo.trim(),
-            paymentModeId = paymentModeId,
-            priceListId = priceListId
+            notes = form.notes.trim(),
+            referenceNo = form.referenceNo.trim(),
+            paymentModeId = form.paymentModeId,
+            priceListId = form.priceListId
         )
-        val builtLines = lines.mapIndexed { idx, l ->
+        val builtLines = form.lines.mapIndexed { idx, l ->
             val qty = Money.parseQty(l.quantity)
             val price = Money.parse(l.unitPrice)
             val disc = Money.parse(l.discountAmount)
@@ -354,7 +415,7 @@ fun VoucherEditorScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = { Text(if (existingVoucher == null) "New ${voucherType.label}" else "Edit ${existingVoucher.voucherNumber}") },
+                title = { Text(if (existingVoucher == null) "New ${form.voucherType.label}" else "Edit ${existingVoucher.voucherNumber}") },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("voucher_editor_back")) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -381,7 +442,7 @@ fun VoucherEditorScreen(
                 if (isReadOnlyPosted) {
                     Card(colors = CardDefaults.cardColors(containerColor = sem.warningContainer), modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            "This voucher is ${existingVoucher?.status?.label}. Reverse it to make corrections.",
+                            "This voucher is ${existingVoucher.status.label}. Reverse it to make corrections.",
                             style = MaterialTheme.typography.bodySmall,
                             color = sem.onWarningContainer,
                             modifier = Modifier.padding(12.dp)
@@ -392,47 +453,47 @@ fun VoucherEditorScreen(
                 ResponsiveTwoColumnRow(
                     first = {
                         OutlinedTextField(
-                            value = voucherNumber,
-                            onValueChange = { voucherNumber = it },
+                            value = form.voucherNumber,
+                            onValueChange = { form.voucherNumber = it },
                             label = { Text("Voucher # (Auto if blank)") },
                             placeholder = { Text(seriesPreview) },
-                            supportingText = if (voucherNumber.isBlank()) ({ Text("Next series #: $seriesPreview") }) else null,
+                            supportingText = if (form.voucherNumber.isBlank()) ({ Text("Next series #: $seriesPreview") }) else null,
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                     },
                     second = {
                         OutlinedButton(
-                            onClick = { pickDate = true },
+                            onClick = { form.pickDate = true },
                             modifier = Modifier.fillMaxWidth().height(56.dp).testTag("voucher_date_picker_button")
                         ) {
                             Icon(Icons.Filled.CalendarToday, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(dateIso)
+                            Text(form.dateIso)
                         }
                     }
                 )
 
                 if (needsParty) {
                     EntitySelectorField(
-                        label = if (voucherType.category == VoucherCategory.PURCHASES || voucherType == VoucherType.PAYMENT) "Supplier / Party" else "Customer / Party",
-                        selectedLabel = state.parties.firstOrNull { it.id == partyId }?.name ?: "Walk-in / None Selected",
+                        label = if (form.voucherType.category == VoucherCategory.PURCHASES || form.voucherType == VoucherType.PAYMENT) "Supplier / Party" else "Customer / Party",
+                        selectedLabel = state.parties.firstOrNull { it.id == form.partyId }?.name ?: "Walk-in / None Selected",
                         options = listOf("" to "Walk-in / None") + state.parties.filter { !it.archived }.map { it.id to "${it.name} (${it.type.label})" },
-                        onSelected = { partyId = it }
+                        onSelected = { form.partyId = it }
                     )
                 }
 
-                if (voucherType in setOf(VoucherType.SALES_INVOICE, VoucherType.SALES_RETURN, VoucherType.QUOTATION) && state.priceLists.any { it.active }) {
+                if (form.voucherType in setOf(VoucherType.SALES_INVOICE, VoucherType.SALES_RETURN, VoucherType.QUOTATION) && state.priceLists.any { it.active }) {
                     val activeLists = state.priceLists.filter { it.active }
                     EntitySelectorField(
                         label = "Price List",
                         selectedLabel = activePriceList?.let { "${it.name} (${it.code})" } ?: "Standard Catalog Price",
                         options = listOf("" to "Standard Catalog Price") + activeLists.map { it.id to "${it.name} (${it.percentageAdjustment}%)" },
                         onSelected = { newPlId ->
-                            priceListId = newPlId
+                            form.priceListId = newPlId
                             val pl = activeLists.firstOrNull { it.id == newPlId }
                             val itemsById = state.items.associateBy { it.id }
-                            lines = lines.map { line ->
+                            form.lines = form.lines.map { line ->
                                 val item = itemsById[line.itemId]
                                 if (item != null) {
                                     line.copy(unitPrice = resolveItemPriceForList(item, pl))
@@ -442,62 +503,62 @@ fun VoucherEditorScreen(
                     )
                 }
 
-                if (voucherType in setOf(VoucherType.SALES_INVOICE, VoucherType.PURCHASE_INVOICE, VoucherType.QUOTATION)) {
+                if (form.voucherType in setOf(VoucherType.SALES_INVOICE, VoucherType.PURCHASE_INVOICE, VoucherType.QUOTATION)) {
                     OutlinedButton(
-                        onClick = { pickDueDate = true },
+                        onClick = { form.pickDueDate = true },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Filled.EventAvailable, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(if (dueDateIso.isBlank()) "Set Due / Valid Until Date (Optional)" else "Due Date: $dueDateIso")
+                        Text(if (form.dueDateIso.isBlank()) "Set Due / Valid Until Date (Optional)" else "Due Date: ${form.dueDateIso}")
                     }
                 }
 
-                if ((isAmountOnly || voucherType in setOf(VoucherType.SALES_INVOICE, VoucherType.PURCHASE_INVOICE)) && state.paymentModes.any { it.active }) {
+                if ((isAmountOnly || form.voucherType in setOf(VoucherType.SALES_INVOICE, VoucherType.PURCHASE_INVOICE)) && state.paymentModes.any { it.active }) {
                     val activeModes = state.paymentModes.filter { it.active }
                     EntitySelectorField(
                         label = "Payment Mode (Optional)",
-                        selectedLabel = activeModes.firstOrNull { it.id == paymentModeId }?.let { "${it.name} (${it.modeType.label})" } ?: "Default / Manual Account",
+                        selectedLabel = activeModes.firstOrNull { it.id == form.paymentModeId }?.let { "${it.name} (${it.modeType.label})" } ?: "Default / Manual Account",
                         options = listOf("" to "Default / Manual Account") + activeModes.map { it.id to "${it.name} (${it.modeType.label})" },
                         onSelected = { pmId ->
-                            paymentModeId = pmId
+                            form.paymentModeId = pmId
                             val mode = activeModes.firstOrNull { it.id == pmId }
                             if (mode != null && mode.linkedAccountId.isNotBlank()) {
-                                accountId = mode.linkedAccountId
+                                form.accountId = mode.linkedAccountId
                             }
                         }
                     )
                 }
 
                 // Accounts & Warehouses
-                if (isAmountOnly || voucherType in setOf(VoucherType.SALES_INVOICE, VoucherType.SALES_RETURN, VoucherType.PURCHASE_INVOICE, VoucherType.PURCHASE_RETURN)) {
+                if (isAmountOnly || form.voucherType in setOf(VoucherType.SALES_INVOICE, VoucherType.SALES_RETURN, VoucherType.PURCHASE_INVOICE, VoucherType.PURCHASE_RETURN)) {
                     EntitySelectorField(
-                        label = when (voucherType) {
+                        label = when (form.voucherType) {
                             VoucherType.RECEIPT -> "Deposit Into (Cash / Bank)"
                             VoucherType.PAYMENT -> "Pay From (Cash / Bank)"
                             VoucherType.CASH_TRANSFER, VoucherType.BANK_TRANSFER -> "Source Account"
                             else -> "Settlement / Party Account (Optional override)"
                         },
-                        selectedLabel = state.accounts.firstOrNull { it.id == accountId }?.let { "${it.code} ${it.name}" } ?: "Default (AR / AP / Cash)",
+                        selectedLabel = state.accounts.firstOrNull { it.id == form.accountId }?.let { "${it.code} ${it.name}" } ?: "Default (AR / AP / Cash)",
                         options = listOf("" to "Default (AR / AP / Cash)") + state.accounts.filter { !it.archived }.map { it.id to "${it.code} ${it.name}" },
-                        onSelected = { accountId = it }
+                        onSelected = { form.accountId = it }
                     )
                 }
 
                 if (isAmountOnly) {
                     EntitySelectorField(
-                        label = when (voucherType) {
+                        label = when (form.voucherType) {
                             VoucherType.RECEIPT -> "Received From Account (AR / Income)"
                             VoucherType.PAYMENT -> "Paid For Account (AP / Expense)"
                             else -> "Destination Account"
                         },
-                        selectedLabel = state.accounts.firstOrNull { it.id == targetAccountId }?.let { "${it.code} ${it.name}" } ?: "Auto-resolve from Party/Expense",
+                        selectedLabel = state.accounts.firstOrNull { it.id == form.targetAccountId }?.let { "${it.code} ${it.name}" } ?: "Auto-resolve from Party/Expense",
                         options = listOf("" to "Auto-resolve") + state.accounts.filter { !it.archived }.map { it.id to "${it.code} ${it.name}" },
-                        onSelected = { targetAccountId = it }
+                        onSelected = { form.targetAccountId = it }
                     )
                     OutlinedTextField(
-                        value = simpleAmount,
-                        onValueChange = { simpleAmount = it },
+                        value = form.simpleAmount,
+                        onValueChange = { form.simpleAmount = it },
                         label = { Text("Amount ($cur) *") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
@@ -505,25 +566,25 @@ fun VoucherEditorScreen(
                     )
                 }
 
-                if (voucherType in setOf(
+                if (form.voucherType in setOf(
                         VoucherType.SALES_INVOICE, VoucherType.SALES_RETURN, VoucherType.PURCHASE_INVOICE,
                         VoucherType.PURCHASE_RETURN, VoucherType.STOCK_ADJUSTMENT, VoucherType.STOCK_TRANSFER
                     )
                 ) {
                     EntitySelectorField(
                         label = if (isStockTransfer) "Source Warehouse *" else "Warehouse",
-                        selectedLabel = state.warehouses.firstOrNull { it.id == warehouseId }?.name ?: "Select Warehouse",
+                        selectedLabel = state.warehouses.firstOrNull { it.id == form.warehouseId }?.name ?: "Select Warehouse",
                         options = state.warehouses.filter { !it.archived }.map { it.id to "${it.name} (${it.code})" },
-                        onSelected = { warehouseId = it }
+                        onSelected = { form.warehouseId = it }
                     )
                 }
 
                 if (isStockTransfer) {
                     EntitySelectorField(
                         label = "Destination Warehouse *",
-                        selectedLabel = state.warehouses.firstOrNull { it.id == targetWarehouseId }?.name ?: "Select Destination Warehouse",
-                        options = state.warehouses.filter { !it.archived && it.id != warehouseId }.map { it.id to "${it.name} (${it.code})" },
-                        onSelected = { targetWarehouseId = it }
+                        selectedLabel = state.warehouses.firstOrNull { it.id == form.targetWarehouseId }?.name ?: "Select Destination Warehouse",
+                        options = state.warehouses.filter { !it.archived && it.id != form.warehouseId }.map { it.id to "${it.name} (${it.code})" },
+                        onSelected = { form.targetWarehouseId = it }
                     )
                 }
 
@@ -536,8 +597,8 @@ fun VoucherEditorScreen(
                         Text(if (isJournal) "Journal Lines (DR / CR)" else "Line Items", style = MaterialTheme.typography.titleMedium)
                         FilledTonalButton(
                             onClick = {
-                                editingLineIndex = null
-                                showLineDialog = true
+                                form.editingLineIndex = null
+                                form.showLineDialog = true
                             },
                             enabled = !isReadOnlyPosted,
                             modifier = Modifier.heightIn(min = 48.dp).testTag("add_voucher_line_button")
@@ -548,7 +609,7 @@ fun VoucherEditorScreen(
                         }
                     }
 
-                    if (lines.isEmpty()) {
+                    if (form.lines.isEmpty()) {
                         Card(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
                             modifier = Modifier.fillMaxWidth()
@@ -561,12 +622,12 @@ fun VoucherEditorScreen(
                             )
                         }
                     } else {
-                        lines.forEachIndexed { idx, l ->
+                        form.lines.forEachIndexed { idx, l ->
                             Card(
                                 onClick = {
                                     if (!isReadOnlyPosted) {
-                                        editingLineIndex = idx
-                                        showLineDialog = true
+                                        form.editingLineIndex = idx
+                                        form.showLineDialog = true
                                     }
                                 },
                                 enabled = !isReadOnlyPosted,
@@ -604,15 +665,15 @@ fun VoucherEditorScreen(
                                     if (!isReadOnlyPosted) {
                                         IconButton(
                                             onClick = {
-                                                editingLineIndex = idx
-                                                showLineDialog = true
+                                                form.editingLineIndex = idx
+                                                form.showLineDialog = true
                                             },
                                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                         ) {
                                             Icon(Icons.Filled.Edit, contentDescription = "Edit Line")
                                         }
                                         IconButton(
-                                            onClick = { lines = lines.filterIndexed { i, _ -> i != idx } },
+                                            onClick = { form.lines = form.lines.filterIndexed { i, _ -> i != idx } },
                                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                         ) {
                                             Icon(Icons.Filled.DeleteOutline, contentDescription = "Remove Line", tint = MaterialTheme.colorScheme.error)
@@ -629,8 +690,8 @@ fun VoucherEditorScreen(
                     rightWeight = 1.4f,
                     first = {
                         OutlinedTextField(
-                            value = referenceNo,
-                            onValueChange = { referenceNo = it },
+                            value = form.referenceNo,
+                            onValueChange = { form.referenceNo = it },
                             label = { Text("Reference / PO #") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -638,8 +699,8 @@ fun VoucherEditorScreen(
                     },
                     second = {
                         OutlinedTextField(
-                            value = notes,
-                            onValueChange = { notes = it },
+                            value = form.notes,
+                            onValueChange = { form.notes = it },
                             label = { Text("Notes / Narration") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -683,13 +744,13 @@ fun VoucherEditorScreen(
                     }
                 }
 
-                if (validationError.isNotBlank()) {
-                    Text(validationError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (form.validationError.isNotBlank()) {
+                    Text(form.validationError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
 
                 if (!isReadOnlyPosted) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        if (voucherType != VoucherType.QUOTATION) {
+                        if (form.voucherType != VoucherType.QUOTATION) {
                             OutlinedButton(
                                 onClick = { submit(VoucherStatus.DRAFT) },
                                 modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("save_draft_voucher_button")
@@ -703,7 +764,7 @@ fun VoucherEditorScreen(
                         ) {
                             Icon(Icons.Filled.CheckCircle, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text(if (voucherType == VoucherType.QUOTATION) "Save Quotation" else "Post Voucher")
+                            Text(if (form.voucherType == VoucherType.QUOTATION) "Save Quotation" else "Post Voucher")
                         }
                     }
                 }
@@ -772,48 +833,20 @@ private fun VoucherLineEditorDialog(
     onDelete: (() -> Unit)? = null
 ) {
     val isJournal = voucherType == VoucherType.JOURNAL
-    var selectedItemId by remember(existingLine) {
-        mutableStateOf(existingLine?.itemId ?: items.firstOrNull()?.id.orEmpty())
+    val form = remember(existingLine) {
+        VoucherLineFormState(voucherType, existingLine, items, accounts, priceList)
     }
-    var selectedAccountId by remember(existingLine) {
-        mutableStateOf(existingLine?.accountId?.takeIf { it.isNotBlank() } ?: accounts.firstOrNull()?.id.orEmpty())
-    }
-    var description by remember(existingLine) { mutableStateOf(existingLine?.description.orEmpty()) }
-    var qty by remember(existingLine) { mutableStateOf(existingLine?.quantity ?: "1") }
-    val selectedItem = remember(selectedItemId, items) { items.firstOrNull { it.id == selectedItemId } }
-    var selectedUnitSymbol by remember(selectedItemId, existingLine) {
-        mutableStateOf(selectedItem?.unit ?: "PCS")
-    }
-    var price by remember(selectedItemId, priceList?.id, existingLine) {
-        val p = if (existingLine != null && existingLine.itemId == selectedItemId) {
-            existingLine.unitPrice
-        } else {
-            val it = items.firstOrNull { it.id == selectedItemId }
-            when {
-                it == null -> "0.00"
-                voucherType.category == VoucherCategory.PURCHASES || voucherType == VoucherType.STOCK_ADJUSTMENT -> it.costPrice
-                else -> resolveItemPriceForList(it, priceList)
-            }
-        }
-        mutableStateOf(p)
-    }
-    var discount by remember(existingLine) { mutableStateOf(existingLine?.discountAmount ?: "0.00") }
-    var taxRate by remember(selectedItemId, existingLine) {
-        val rateStr = if (existingLine != null && existingLine.itemId == selectedItemId) {
-            existingLine.taxRatePercent
-        } else {
-            items.firstOrNull { it.id == selectedItemId }?.taxRatePercent ?: "0.00"
-        }
-        mutableStateOf(rateStr)
-    }
-    var taxInclusive by remember { mutableStateOf(false) }
-    var debit by remember(existingLine) { mutableStateOf(existingLine?.debitAmount ?: "0.00") }
-    var credit by remember(existingLine) { mutableStateOf(existingLine?.creditAmount ?: "0.00") }
-    var batchCode by remember(existingLine) { mutableStateOf(existingLine?.batchCode.orEmpty()) }
-    var expiryIso by remember(existingLine) { mutableStateOf(existingLine?.expiryIso.orEmpty()) }
 
-    val activeUnit = remember(selectedUnitSymbol, units) {
-        units.firstOrNull { it.symbol.equals(selectedUnitSymbol, true) }
+    val priceListKey = priceList?.id
+    LaunchedEffect(priceListKey) {
+        form.updateForPriceList(items, priceList)
+    }
+
+    val selectedItem = remember(form.selectedItemId, items) {
+        items.firstOrNull { it.id == form.selectedItemId }
+    }
+    val activeUnit = remember(form.selectedUnitSymbol, units) {
+        units.firstOrNull { it.symbol.equals(form.selectedUnitSymbol, true) }
     }
     val itemBaseUnit = remember(selectedItem?.unit, units) {
         units.firstOrNull { it.symbol.equals(selectedItem?.unit.orEmpty(), true) }
@@ -827,8 +860,8 @@ private fun VoucherLineEditorDialog(
             BigDecimal.ONE
         }
     }
-    val convertedBaseQty = remember(qty, conversionFactor) {
-        Money.scaleQty(Money.parseQty(qty).multiply(conversionFactor))
+    val convertedBaseQty = remember(form.qty, conversionFactor) {
+        Money.scaleQty(Money.parseQty(form.qty).multiply(conversionFactor))
     }
 
     NexbookFormDialog(
@@ -840,14 +873,14 @@ private fun VoucherLineEditorDialog(
         },
         onDismiss = onDismiss,
         onSave = {
-            val baseName = description.ifBlank { selectedItem?.name.orEmpty() }
+            val baseName = form.description.ifBlank { selectedItem?.name.orEmpty() }
             val finalDesc = if (!isJournal && conversionFactor.compareTo(BigDecimal.ONE) != 0 && selectedItem != null) {
-                "$baseName ($qty $selectedUnitSymbol)"
+                "$baseName (${form.qty} ${form.selectedUnitSymbol})"
             } else baseName
 
-            val enteredPrice = Money.parse(price)
-            val rate = Money.parse(taxRate)
-            val finalUnitPrice = if (!isJournal && taxInclusive && rate > BigDecimal.ZERO) {
+            val enteredPrice = Money.parse(form.price)
+            val rate = Money.parse(form.taxRate)
+            val finalUnitPrice = if (!isJournal && form.taxInclusive && rate > BigDecimal.ZERO) {
                 val divisor = BigDecimal.ONE.add(rate.divide(BigDecimal(100), 6, RoundingMode.HALF_UP))
                 Money.toCanonical(Money.scale(enteredPrice.divide(divisor, 6, RoundingMode.HALF_UP)))
             } else {
@@ -857,17 +890,17 @@ private fun VoucherLineEditorDialog(
             onSave(
                 EditableLine(
                     id = existingLine?.id.orEmpty(),
-                    itemId = if (isJournal) "" else selectedItemId,
-                    accountId = if (isJournal) selectedAccountId else "",
+                    itemId = if (isJournal) "" else form.selectedItemId,
+                    accountId = if (isJournal) form.selectedAccountId else "",
                     description = finalDesc,
-                    quantity = if (isJournal) qty else Money.toCanonicalQty(convertedBaseQty),
+                    quantity = if (isJournal) form.qty else Money.toCanonicalQty(convertedBaseQty),
                     unitPrice = finalUnitPrice,
-                    discountAmount = discount,
-                    taxRatePercent = taxRate,
-                    debitAmount = debit,
-                    creditAmount = credit,
-                    batchCode = batchCode,
-                    expiryIso = expiryIso
+                    discountAmount = form.discount,
+                    taxRatePercent = form.taxRate,
+                    debitAmount = form.debit,
+                    creditAmount = form.credit,
+                    batchCode = form.batchCode,
+                    expiryIso = form.expiryIso
                 )
             )
         },
@@ -879,13 +912,13 @@ private fun VoucherLineEditorDialog(
         if (isJournal) {
             EntitySelectorField(
                 label = "Account",
-                selectedLabel = accounts.firstOrNull { it.id == selectedAccountId }?.let { "${it.code} ${it.name}" } ?: "Select Account",
+                selectedLabel = accounts.firstOrNull { it.id == form.selectedAccountId }?.let { "${it.code} ${it.name}" } ?: "Select Account",
                 options = accounts.map { it.id to "${it.code} ${it.name}" },
-                onSelected = { selectedAccountId = it }
+                onSelected = { form.selectedAccountId = it }
             )
             OutlinedTextField(
-                value = description,
-                onValueChange = { description = it },
+                value = form.description,
+                onValueChange = { form.description = it },
                 label = { Text("Memo") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -893,8 +926,8 @@ private fun VoucherLineEditorDialog(
             ResponsiveTwoColumnRow(
                 first = {
                     OutlinedTextField(
-                        value = debit,
-                        onValueChange = { debit = it },
+                        value = form.debit,
+                        onValueChange = { form.debit = it },
                         label = { Text("Debit") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
@@ -903,8 +936,8 @@ private fun VoucherLineEditorDialog(
                 },
                 second = {
                     OutlinedTextField(
-                        value = credit,
-                        onValueChange = { credit = it },
+                        value = form.credit,
+                        onValueChange = { form.credit = it },
                         label = { Text("Credit") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
@@ -918,12 +951,12 @@ private fun VoucherLineEditorDialog(
                     label = "Item (or Custom Description)",
                     selectedLabel = selectedItem?.let { "${it.sku} • ${it.name}" } ?: "Custom / Service Line",
                     options = (listOf("" to "Custom / Service Line") + items.map { it.id to "${it.sku} • ${it.name}" }),
-                    onSelected = { selectedItemId = it }
+                    onSelected = { form.selectItem(it, items, priceList) }
                 )
             }
             OutlinedTextField(
-                value = description,
-                onValueChange = { description = it },
+                value = form.description,
+                onValueChange = { form.description = it },
                 label = { Text("Description (Optional)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -935,21 +968,21 @@ private fun VoucherLineEditorDialog(
                 }.ifEmpty { units }
                 EntitySelectorField(
                     label = "Unit",
-                    selectedLabel = compatibleUnits.firstOrNull { it.symbol.equals(selectedUnitSymbol, true) }?.let { "${it.name} (${it.symbol})" }
-                        ?: selectedUnitSymbol,
+                    selectedLabel = compatibleUnits.firstOrNull { it.symbol.equals(form.selectedUnitSymbol, true) }?.let { "${it.name} (${it.symbol})" }
+                        ?: form.selectedUnitSymbol,
                     options = compatibleUnits.map { u ->
                         val factorTxt = if (u.baseUnitId.isNotBlank() && u.baseUnitId == itemBaseUnit?.id) " (×${u.conversionFactor})" else ""
                         u.symbol to "${u.name} (${u.symbol})$factorTxt"
                     },
-                    onSelected = { selectedUnitSymbol = it }
+                    onSelected = { form.selectedUnitSymbol = it }
                 )
             }
             ResponsiveTwoColumnRow(
                 first = {
                     OutlinedTextField(
-                        value = qty,
-                        onValueChange = { qty = it },
-                        label = { Text(if (voucherType == VoucherType.STOCK_ADJUSTMENT) "Qty Delta (+/-)" else "Quantity ($selectedUnitSymbol)") },
+                        value = form.qty,
+                        onValueChange = { form.qty = it },
+                        label = { Text(if (voucherType == VoucherType.STOCK_ADJUSTMENT) "Qty Delta (+/-)" else "Quantity (${form.selectedUnitSymbol})") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -957,9 +990,9 @@ private fun VoucherLineEditorDialog(
                 },
                 second = {
                     OutlinedTextField(
-                        value = price,
-                        onValueChange = { price = it },
-                        label = { Text("Rate / ${selectedItem?.unit ?: selectedUnitSymbol}") },
+                        value = form.price,
+                        onValueChange = { form.price = it },
+                        label = { Text("Rate / ${selectedItem?.unit ?: form.selectedUnitSymbol}") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -974,15 +1007,15 @@ private fun VoucherLineEditorDialog(
                 )
             }
             if (taxRates.isNotEmpty()) {
-                val matchedTax = taxRates.firstOrNull { Money.parse(it.ratePercent).compareTo(Money.parse(taxRate)) == 0 }
+                val matchedTax = taxRates.firstOrNull { Money.parse(it.ratePercent).compareTo(Money.parse(form.taxRate)) == 0 }
                 EntitySelectorField(
                     label = "Tax Rate Preset",
-                    selectedLabel = matchedTax?.let { "${it.name} (${it.ratePercent}%${if (it.inclusive) " Incl." else ""})" } ?: "Custom (${taxRate}%)",
+                    selectedLabel = matchedTax?.let { "${it.name} (${it.ratePercent}%${if (it.inclusive) " Incl." else ""})" } ?: "Custom (${form.taxRate}%)",
                     options = taxRates.map { it.id to "${it.name} (${it.ratePercent}%${if (it.inclusive) " Incl." else ""})" },
                     onSelected = { tid ->
                         taxRates.firstOrNull { it.id == tid }?.let {
-                            taxRate = it.ratePercent
-                            taxInclusive = it.inclusive
+                            form.taxRate = it.ratePercent
+                            form.taxInclusive = it.inclusive
                         }
                     }
                 )
@@ -990,8 +1023,8 @@ private fun VoucherLineEditorDialog(
             ResponsiveTwoColumnRow(
                 first = {
                     OutlinedTextField(
-                        value = discount,
-                        onValueChange = { discount = it },
+                        value = form.discount,
+                        onValueChange = { form.discount = it },
                         label = { Text("Discount") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
@@ -1000,8 +1033,8 @@ private fun VoucherLineEditorDialog(
                 },
                 second = {
                     OutlinedTextField(
-                        value = taxRate,
-                        onValueChange = { taxRate = it },
+                        value = form.taxRate,
+                        onValueChange = { form.taxRate = it },
                         label = { Text("Tax %") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
@@ -1015,14 +1048,14 @@ private fun VoucherLineEditorDialog(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Rate Includes Tax", style = MaterialTheme.typography.bodySmall)
-                Switch(checked = taxInclusive, onCheckedChange = { taxInclusive = it })
+                Switch(checked = form.taxInclusive, onCheckedChange = { form.taxInclusive = it })
             }
             if (selectedItem?.trackBatch == true && selectedItem.itemType == ItemType.GOODS) {
                 ResponsiveTwoColumnRow(
                     first = {
                         OutlinedTextField(
-                            value = batchCode,
-                            onValueChange = { batchCode = it },
+                            value = form.batchCode,
+                            onValueChange = { form.batchCode = it },
                             label = { Text("Batch / Lot #") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -1030,8 +1063,8 @@ private fun VoucherLineEditorDialog(
                     },
                     second = {
                         OutlinedTextField(
-                            value = expiryIso,
-                            onValueChange = { expiryIso = it },
+                            value = form.expiryIso,
+                            onValueChange = { form.expiryIso = it },
                             label = { Text("Expiry (YYYY-MM-DD)") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()

@@ -1,0 +1,835 @@
+{
+  "entities": {
+    "UserRoot": {
+      "title": "UserRoot",
+      "description": "Authenticated user root document storing profile metadata",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "Verified user email" },
+        "displayName": { "type": "string", "description": "Display name" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "createdAt", "updatedAt"]
+    },
+    "Company": {
+      "title": "Company",
+      "description": "Isolated business book with currency, fiscal year, and branding",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "legalName": { "type": "string" },
+        "businessType": { "type": "string" },
+        "taxId": { "type": "string" },
+        "registrationNo": { "type": "string" },
+        "phoneE164": { "type": "string" },
+        "email": { "type": "string" },
+        "website": { "type": "string" },
+        "address": { "type": "string" },
+        "city": { "type": "string" },
+        "country": { "type": "string" },
+        "currencyCode": { "type": "string" },
+        "timezone": { "type": "string" },
+        "fyStartDate": { "type": "string" },
+        "fyEndDate": { "type": "string" },
+        "logoBase64": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "createdAtEpochMs": { "type": "integer" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "currencyCode", "archived", "createdAt", "updatedAt"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Chart of Accounts ledger account",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["ASSET", "LIABILITY", "EQUITY", "INCOME", "EXPENSE"] },
+        "subType": { "type": "string" },
+        "openingBalance": { "type": "string" },
+        "systemAccount": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "accountGroup": { "type": "string" },
+        "parentAccountId": { "type": "string" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "code", "name", "type", "subType", "systemAccount", "archived", "createdAt", "updatedAt"]
+    },
+    "Party": {
+      "title": "Party",
+      "description": "Customer or supplier CRM and ledger account",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["CUSTOMER", "SUPPLIER", "BOTH"] },
+        "phoneE164": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "city": { "type": "string" },
+        "taxId": { "type": "string" },
+        "creditLimit": { "type": "string" },
+        "paymentTermsDays": { "type": "integer" },
+        "openingBalance": { "type": "string" },
+        "openingBalanceReceivable": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "groupId": { "type": "string" },
+        "contactPerson": { "type": "string" },
+        "whatsappE164": { "type": "string" },
+        "shippingAddress": { "type": "string" },
+        "state": { "type": "string" },
+        "country": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "name", "type", "archived", "createdAt", "updatedAt"]
+    },
+    "Warehouse": {
+      "title": "Warehouse",
+      "description": "Inventory storage location",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "address": { "type": "string" },
+        "defaultWarehouse": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "name", "code", "defaultWarehouse", "archived", "createdAt", "updatedAt"]
+    },
+    "Item": {
+      "title": "Item",
+      "description": "Inventory catalog item or service with SKU, barcode, pricing, and valuation method",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "sku": { "type": "string" },
+        "barcode": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "unit": { "type": "string" },
+        "salePrice": { "type": "string" },
+        "costPrice": { "type": "string" },
+        "taxRatePercent": { "type": "string" },
+        "reorderPoint": { "type": "string" },
+        "openingQty": { "type": "string" },
+        "valuationMethod": { "type": "string", "enum": ["WEIGHTED_AVG", "FIFO"] },
+        "trackBatch": { "type": "boolean" },
+        "defaultWarehouseId": { "type": "string" },
+        "imageBase64": { "type": "string" },
+        "itemType": { "type": "string", "enum": ["GOODS", "SERVICE"] },
+        "itemCode": { "type": "string" },
+        "subcategory": { "type": "string" },
+        "brandId": { "type": "string" },
+        "brandName": { "type": "string" },
+        "wholesalePrice": { "type": "string" },
+        "discountPercent": { "type": "string" },
+        "minStockLevel": { "type": "string" },
+        "maxStockLevel": { "type": "string" },
+        "serialNumbersJson": { "type": "string" },
+        "imeiSupported": { "type": "boolean" },
+        "description": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "sku", "name", "valuationMethod", "archived", "createdAt", "updatedAt"]
+    },
+    "Voucher": {
+      "title": "Voucher",
+      "description": "Accounting or POS transaction voucher header",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "voucherNumber": { "type": "string" },
+        "voucherType": { "type": "string" },
+        "status": { "type": "string", "enum": ["DRAFT", "POSTED", "CANCELLED", "REVERSED"] },
+        "dateIso": { "type": "string" },
+        "dueDateIso": { "type": "string" },
+        "partyId": { "type": "string" },
+        "accountId": { "type": "string" },
+        "targetAccountId": { "type": "string" },
+        "warehouseId": { "type": "string" },
+        "targetWarehouseId": { "type": "string" },
+        "subtotalAmount": { "type": "string" },
+        "discountAmount": { "type": "string" },
+        "taxAmount": { "type": "string" },
+        "totalAmount": { "type": "string" },
+        "notes": { "type": "string" },
+        "referenceNo": { "type": "string" },
+        "posTransaction": { "type": "boolean" },
+        "registerId": { "type": "string" },
+        "shiftId": { "type": "string" },
+        "cashierName": { "type": "string" },
+        "paymentBreakdownJson": { "type": "string" },
+        "paidAmount": { "type": "string" },
+        "changeAmount": { "type": "string" },
+        "invoiceDiscountAmount": { "type": "string" },
+        "returnSourceVoucherId": { "type": "string" },
+        "reprintCount": { "type": "integer" },
+        "paymentModeId": { "type": "string" },
+        "priceListId": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "voucherNumber", "voucherType", "status", "dateIso", "totalAmount", "createdAt", "updatedAt"]
+    },
+    "VoucherLine": {
+      "title": "VoucherLine",
+      "description": "Voucher line item or journal line input",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "voucherId": { "type": "string" },
+        "lineIndex": { "type": "integer" },
+        "itemId": { "type": "string" },
+        "accountId": { "type": "string" },
+        "description": { "type": "string" },
+        "quantity": { "type": "string" },
+        "unitPrice": { "type": "string" },
+        "discountAmount": { "type": "string" },
+        "taxRatePercent": { "type": "string" },
+        "taxAmount": { "type": "string" },
+        "lineTotal": { "type": "string" },
+        "debitAmount": { "type": "string" },
+        "creditAmount": { "type": "string" },
+        "batchCode": { "type": "string" },
+        "expiryIso": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "voucherId", "lineIndex", "createdAt", "updatedAt"]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "Double-entry journal posting header",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "voucherId": { "type": "string" },
+        "voucherNumber": { "type": "string" },
+        "voucherType": { "type": "string" },
+        "dateIso": { "type": "string" },
+        "description": { "type": "string" },
+        "reversed": { "type": "boolean" },
+        "createdAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "voucherId", "voucherNumber", "voucherType", "dateIso", "reversed", "createdAt", "updatedAt"]
+    },
+    "JournalLine": {
+      "title": "JournalLine",
+      "description": "Immutable double-entry debit/credit line",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "journalEntryId": { "type": "string" },
+        "voucherId": { "type": "string" },
+        "accountId": { "type": "string" },
+        "partyId": { "type": "string" },
+        "dateIso": { "type": "string" },
+        "debitAmount": { "type": "string" },
+        "creditAmount": { "type": "string" },
+        "memo": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "journalEntryId", "voucherId", "accountId", "dateIso", "debitAmount", "creditAmount", "createdAt", "updatedAt"]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Immutable inventory quantity and value movement",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "voucherId": { "type": "string" },
+        "voucherNumber": { "type": "string" },
+        "itemId": { "type": "string" },
+        "warehouseId": { "type": "string" },
+        "dateIso": { "type": "string" },
+        "movementType": { "type": "string", "enum": ["IN", "OUT", "ADJUSTMENT", "TRANSFER"] },
+        "quantityDelta": { "type": "string" },
+        "unitCost": { "type": "string" },
+        "totalValue": { "type": "string" },
+        "batchCode": { "type": "string" },
+        "expiryIso": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "voucherId", "itemId", "dateIso", "movementType", "quantityDelta", "createdAt", "updatedAt"]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Company team member and RBAC role assignment",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["OWNER", "ADMIN", "ACCOUNTANT", "SALES", "INVENTORY", "VIEWER"] },
+        "active": { "type": "boolean" },
+        "invitedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "displayName", "email", "role", "active", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only audit trail event",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string" },
+        "action": { "type": "string" },
+        "entityType": { "type": "string" },
+        "entityId": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "actorUid", "action", "entityType", "entityId", "summary", "createdAt", "updatedAt"]
+    },
+    "PosRegister": {
+      "title": "PosRegister",
+      "description": "POS register terminal definition",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "warehouseId": { "type": "string" },
+        "cashAccountId": { "type": "string" },
+        "bankAccountId": { "type": "string" },
+        "receiptHeader": { "type": "string" },
+        "receiptFooter": { "type": "string" },
+        "active": { "type": "boolean" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "name", "code", "active", "createdAt", "updatedAt"]
+    },
+    "PosShift": {
+      "title": "PosShift",
+      "description": "POS register shift with float, tender totals, and cash variance",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "registerId": { "type": "string" },
+        "cashierUid": { "type": "string" },
+        "cashierName": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "CLOSED"] },
+        "openedAtEpochMs": { "type": "integer" },
+        "closedAtEpochMs": { "type": "integer" },
+        "openingFloat": { "type": "string" },
+        "cashSalesTotal": { "type": "string" },
+        "bankSalesTotal": { "type": "string" },
+        "cardSalesTotal": { "type": "string" },
+        "creditSalesTotal": { "type": "string" },
+        "cashRefundsTotal": { "type": "string" },
+        "cashInTotal": { "type": "string" },
+        "cashOutTotal": { "type": "string" },
+        "expectedCash": { "type": "string" },
+        "actualCashCounted": { "type": "string" },
+        "cashVariance": { "type": "string" },
+        "notes": { "type": "string" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "registerId", "cashierUid", "status", "openingFloat", "createdAt", "updatedAt"]
+    },
+    "RegisterCashMovement": {
+      "title": "RegisterCashMovement",
+      "description": "Immutable cash drawer in/out movement",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "registerId": { "type": "string" },
+        "shiftId": { "type": "string" },
+        "movementType": { "type": "string", "enum": ["CASH_IN", "CASH_OUT"] },
+        "amount": { "type": "string" },
+        "reason": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "registerId", "shiftId", "movementType", "amount", "createdAt", "updatedAt"]
+    },
+    "SuspendedCart": {
+      "title": "SuspendedCart",
+      "description": "Held POS cart awaiting resume or checkout",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "registerId": { "type": "string" },
+        "label": { "type": "string" },
+        "partyId": { "type": "string" },
+        "itemsJson": { "type": "string" },
+        "invoiceDiscount": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "label", "itemsJson", "createdAt", "updatedAt"]
+    },
+    "WhatsAppTemplate": {
+      "title": "WhatsAppTemplate",
+      "description": "Customizable WhatsApp summary template per report type",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "reportType": { "type": "string" },
+        "title": { "type": "string" },
+        "templateBody": { "type": "string" },
+        "custom": { "type": "boolean" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "reportType", "title", "templateBody", "custom", "createdAt", "updatedAt"]
+    },
+    "BusinessMaster": {
+      "title": "BusinessMaster",
+      "description": "Business Hub configuration master record (groups, categories, units, brands, taxes, price lists, payment modes, voucher series, regions)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "masterKind": { "type": "string" },
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "active": { "type": "boolean" },
+        "payloadJson": { "type": "string" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "masterKind", "name", "active", "payloadJson", "createdAt", "updatedAt"]
+    },
+    "ErpRecord": {
+      "title": "ErpRecord",
+      "description": "MAXBOOK 2.0 modular ERP record envelope (company config, branches, cost centers, budgets, assets, loans, FX, CRM, procurement, BOM, production, projects, HR/payroll, workflows, approvals)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyId": { "type": "string" },
+        "branchId": { "type": "string" },
+        "recordKind": { "type": "string", "enum": ["COMPANY_CONFIG", "BRANCH", "COST_CENTER", "BUDGET", "FIXED_ASSET", "RECURRING_RULE", "LOAN", "EXCHANGE_RATE", "CRM_LEAD", "PURCHASE_REQUISITION", "RFQ_QUOTE", "BOM", "PRODUCTION_ORDER", "PROJECT", "TIMESHEET", "EMPLOYEE", "LEAVE_REQUEST", "PAYROLL_RUN", "WORKFLOW_RULE", "APPROVAL_REQUEST"] },
+        "title": { "type": "string" },
+        "code": { "type": "string" },
+        "status": { "type": "string" },
+        "payloadJson": { "type": "string" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyId", "recordKind", "title", "status", "payloadJson", "updatedAtEpochMs", "createdAt", "updatedAt"]
+    },
+    "PlatformAdmin": {
+      "title": "PlatformAdmin",
+      "description": "Authorized NEXBOOK Admin operator record",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "roleLabel": { "type": "string" },
+        "active": { "type": "boolean" },
+        "addedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "roleLabel", "active", "addedAtEpochMs", "updatedAt"]
+    },
+    "SubscriptionPlan": {
+      "title": "SubscriptionPlan",
+      "description": "Customizable subscription plan (system or custom) with quotas, billing cycle, and feature flags",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "tier": { "type": "string" },
+        "name": { "type": "string" },
+        "tagline": { "type": "string" },
+        "monthlyPricePkr": { "type": "integer" },
+        "monthlyPriceUsd": { "type": "integer" },
+        "maxCompanies": { "type": "integer" },
+        "maxStaffUsers": { "type": "integer" },
+        "maxItems": { "type": "integer" },
+        "maxMonthlyVouchers": { "type": "integer" },
+        "maxWarehouses": { "type": "integer" },
+        "maxPosRegisters": { "type": "integer" },
+        "posEnabled": { "type": "boolean" },
+        "thermalPrintingEnabled": { "type": "boolean" },
+        "customWhatsappTemplates": { "type": "boolean" },
+        "csvImportExport": { "type": "boolean" },
+        "backupRestoreEnabled": { "type": "boolean" },
+        "auditTrailEnabled": { "type": "boolean" },
+        "multiBranchSync": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "billingCycle": { "type": "string" },
+        "durationDays": { "type": "integer" },
+        "currencyCode": { "type": "string" },
+        "priceAmount": { "type": "integer" },
+        "trialDays": { "type": "integer" },
+        "isSystemPlan": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "maxBranches": { "type": "integer" },
+        "crmEnabled": { "type": "boolean" },
+        "procurementEnabled": { "type": "boolean" },
+        "manufacturingEnabled": { "type": "boolean" },
+        "hrPayrollEnabled": { "type": "boolean" },
+        "projectsEnabled": { "type": "boolean" },
+        "advancedFinanceEnabled": { "type": "boolean" },
+        "biAnalyticsEnabled": { "type": "boolean" },
+        "automationEnabled": { "type": "boolean" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tier", "name", "monthlyPricePkr", "monthlyPriceUsd", "maxCompanies", "maxStaffUsers", "maxItems", "maxMonthlyVouchers", "maxWarehouses", "maxPosRegisters", "posEnabled", "thermalPrintingEnabled", "customWhatsappTemplates", "csvImportExport", "backupRestoreEnabled", "auditTrailEnabled", "multiBranchSync", "active", "updatedAtEpochMs", "updatedAt"]
+    },
+    "BusinessUser": {
+      "title": "BusinessUser",
+      "description": "Provisioned Business username/password credential record keyed by lowercase username",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "businessName": { "type": "string" },
+        "contactPhone": { "type": "string" },
+        "contactEmail": { "type": "string" },
+        "tenantUid": { "type": "string" },
+        "planId": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED"] },
+        "passwordSalt": { "type": "string" },
+        "passwordHash": { "type": "string" },
+        "expiresAtEpochMs": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdByEmail": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "username", "displayName", "businessName", "tenantUid", "planId", "status", "passwordSalt", "passwordHash", "expiresAtEpochMs", "createdAtEpochMs", "updatedAtEpochMs", "updatedAt"]
+    },
+    "TenantDirectory": {
+      "title": "TenantDirectory",
+      "description": "Tenant activation and plan authorization index keyed by biz_<16hex> tenantUid",
+      "type": "object",
+      "properties": {
+        "tenantUid": { "type": "string" },
+        "usernameLower": { "type": "string" },
+        "planId": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED"] },
+        "expiresAtEpochMs": { "type": "integer" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tenantUid", "usernameLower", "planId", "status", "expiresAtEpochMs", "updatedAtEpochMs", "updatedAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Append-only platform administration audit event",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "targetId": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" }
+      },
+      "required": ["id", "actorUid", "actorEmail", "action", "targetId", "summary", "createdAtEpochMs"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Shared support/complaint ticket across MAXBOOK Business and MAXBOOK CONSOLE",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ticketNumber": { "type": "string" },
+        "tenantUid": { "type": "string" },
+        "businessName": { "type": "string" },
+        "username": { "type": "string" },
+        "submitterName": { "type": "string" },
+        "submitterEmail": { "type": "string" },
+        "companyId": { "type": "string" },
+        "companyName": { "type": "string" },
+        "category": { "type": "string", "enum": ["GENERAL_COMPLAINTS", "TECHNICAL_ISSUES", "ACCOUNT_ACCESS", "BILLING_PLAN", "FEATURE_REQUESTS", "OTHER_SUPPORT"] },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "URGENT"] },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "AWAITING_RESPONSE", "RESOLVED", "CLOSED"] },
+        "subject": { "type": "string" },
+        "description": { "type": "string" },
+        "assignedAdminUid": { "type": "string" },
+        "assignedAdminEmail": { "type": "string" },
+        "assignedAdminName": { "type": "string" },
+        "unreadByBusinessCount": { "type": "integer" },
+        "unreadByAdminCount": { "type": "integer" },
+        "attachmentCount": { "type": "integer" },
+        "attachmentsJson": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "lastActivityAtEpochMs": { "type": "integer" }
+      },
+      "required": ["id", "ticketNumber", "tenantUid", "category", "priority", "status", "subject", "description"]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Real-time bidirectional customer/admin chat message under a support ticket",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ticketId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["BUSINESS", "ADMIN"] },
+        "body": { "type": "string" },
+        "attachmentsJson": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" },
+        "readByBusinessAtEpochMs": { "type": "integer" },
+        "readByAdminAtEpochMs": { "type": "integer" }
+      },
+      "required": ["id", "ticketId", "senderUid", "senderRole", "body", "createdAtEpochMs"]
+    },
+    "SupportInternalNote": {
+      "title": "SupportInternalNote",
+      "description": "Admin-only internal triage note strictly inaccessible to Business tenants",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ticketId": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "authorEmail": { "type": "string" },
+        "authorName": { "type": "string" },
+        "body": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" }
+      },
+      "required": ["id", "ticketId", "authorUid", "body", "createdAtEpochMs"]
+    },
+    "SupportNotification": {
+      "title": "SupportNotification",
+      "description": "In-app & local notification trigger record for support updates and live chat replies",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "recipientUid": { "type": "string" },
+        "ticketId": { "type": "string" },
+        "ticketNumber": { "type": "string" },
+        "subject": { "type": "string" },
+        "eventType": { "type": "string" },
+        "messagePreview": { "type": "string" },
+        "ticketStatus": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" },
+        "read": { "type": "boolean" },
+        "readAtEpochMs": { "type": "integer" }
+      },
+      "required": ["id", "recipientUid", "ticketId", "ticketNumber", "eventType", "createdAtEpochMs"]
+    }
+  },
+  "firestore": {
+    "/platformAdmins/{uid}": {
+      "schema": { "$ref": "#/entities/PlatformAdmin" },
+      "description": "Authorized NEXBOOK CONSOLE administrators"
+    },
+    "/platformAdminInvites/{emailLower}": {
+      "schema": { "$ref": "#/entities/PlatformAdmin" },
+      "description": "Email-based Co-Admin invitations verified automatically on Google Sign-In"
+    },
+    "/subscriptionPlans/{planId}": {
+      "schema": { "$ref": "#/entities/SubscriptionPlan" },
+      "description": "Customizable system and unlimited custom subscription plan configurations"
+    },
+    "/businessUsers/{usernameKey}": {
+      "schema": { "$ref": "#/entities/BusinessUser" },
+      "description": "Username/password credentials (PBKDF2/SHA256 salted hash only) provisioned by NEXBOOK CONSOLE"
+    },
+    "/businessEmailIndex/{emailHash}": {
+      "schema": { "$ref": "#/entities/TenantDirectory" },
+      "description": "SHA-256 email index for email-or-username and Google Sign-In tenant lookup"
+    },
+    "/tenantDirectory/{tenantUid}": {
+      "schema": { "$ref": "#/entities/TenantDirectory" },
+      "description": "Tenant authorization status & plan lookup keyed by biz_<16hex>"
+    },
+    "/subscriptionHistory/{recordId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Immutable subscription lifecycle history for NEXBOOK tenants"
+    },
+    "/adminAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "NEXBOOK CONSOLE internal Chart of Accounts"
+    },
+    "/adminJournalEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "NEXBOOK CONSOLE double-entry journal postings"
+    },
+    "/adminTaxRates/{rateId}": {
+      "schema": { "$ref": "#/entities/BusinessMaster" },
+      "description": "NEXBOOK CONSOLE billing tax rates"
+    },
+    "/adminCounterparties/{counterpartyId}": {
+      "schema": { "$ref": "#/entities/Party" },
+      "description": "NEXBOOK CONSOLE tenants, clients, and vendors"
+    },
+    "/adminInvoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Voucher" },
+      "description": "NEXBOOK CONSOLE billing invoices & credit notes"
+    },
+    "/adminPayments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Voucher" },
+      "description": "NEXBOOK CONSOLE receipts & vendor payments"
+    },
+    "/adminAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Immutable platform admin audit trail"
+    },
+    "/adminNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/SupportNotification" },
+      "description": "Support & live chat alerts targeted at MAXBOOK CONSOLE administrators"
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Shared support and complaint tickets scoped by tenantUid"
+    },
+    "/supportTickets/{ticketId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/SupportMessage" },
+      "description": "Real-time bidirectional chat messages"
+    },
+    "/supportTickets/{ticketId}/internalNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/SupportInternalNote" },
+      "description": "Admin-only internal triage notes (never readable by Business)"
+    },
+    "/supportTickets/{ticketId}/history/{eventId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Immutable support ticket status/assignment audit log"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserRoot" },
+      "description": "Authenticated user or active Business tenant root"
+    },
+    "/users/{userId}/supportNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/SupportNotification" },
+      "description": "Support & chat notifications for Business tenants"
+    },
+    "/users/{userId}/companies/{companyId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "User's isolated company books"
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "Chart of Accounts per company"
+    },
+    "/users/{userId}/parties/{partyId}": {
+      "schema": { "$ref": "#/entities/Party" },
+      "description": "Customers and suppliers per company"
+    },
+    "/users/{userId}/warehouses/{warehouseId}": {
+      "schema": { "$ref": "#/entities/Warehouse" },
+      "description": "Warehouses per company"
+    },
+    "/users/{userId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/Item" },
+      "description": "Inventory catalog items per company"
+    },
+    "/users/{userId}/vouchers/{voucherId}": {
+      "schema": { "$ref": "#/entities/Voucher" },
+      "description": "Vouchers and POS receipts per company"
+    },
+    "/users/{userId}/voucherLines/{lineId}": {
+      "schema": { "$ref": "#/entities/VoucherLine" },
+      "description": "Voucher line items"
+    },
+    "/users/{userId}/journalEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "Double-entry journal headers"
+    },
+    "/users/{userId}/journalLines/{lineId}": {
+      "schema": { "$ref": "#/entities/JournalLine" },
+      "description": "Immutable double-entry journal lines"
+    },
+    "/users/{userId}/stockMovements/{movementId}": {
+      "schema": { "$ref": "#/entities/StockMovement" },
+      "description": "Immutable inventory stock movements"
+    },
+    "/users/{userId}/teamMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "Team members and RBAC roles"
+    },
+    "/users/{userId}/auditLogs/{eventId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only audit trail events"
+    },
+    "/users/{userId}/posRegisters/{registerId}": {
+      "schema": { "$ref": "#/entities/PosRegister" },
+      "description": "POS register definitions"
+    },
+    "/users/{userId}/posShifts/{shiftId}": {
+      "schema": { "$ref": "#/entities/PosShift" },
+      "description": "POS register shifts"
+    },
+    "/users/{userId}/registerCashMovements/{movementId}": {
+      "schema": { "$ref": "#/entities/RegisterCashMovement" },
+      "description": "Immutable register cash in/out movements"
+    },
+    "/users/{userId}/suspendedCarts/{cartId}": {
+      "schema": { "$ref": "#/entities/SuspendedCart" },
+      "description": "Held POS carts"
+    },
+    "/users/{userId}/whatsappTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/WhatsAppTemplate" },
+      "description": "Customizable WhatsApp report templates"
+    },
+    "/users/{userId}/businessMasters/{masterId}": {
+      "schema": { "$ref": "#/entities/BusinessMaster" },
+      "description": "Business Hub master records per company"
+    },
+    "/users/{userId}/erpRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/ErpRecord" },
+      "description": "MAXBOOK 2.0 modular ERP records per company"
+    }
+  }
+}
